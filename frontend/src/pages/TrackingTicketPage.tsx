@@ -8,8 +8,9 @@ import {
   openExternalUrl,
   publicPrintablePassUrl,
   publicQrImageUrl,
+  submitPublicVisitSurvey,
 } from "../api/client";
-import type { PublicVisitDetailResponse } from "../api/types";
+import type { PublicVisitDetailResponse, SubmitVisitSurveyInput } from "../api/types";
 import {
   AlertBanner,
   AppButton,
@@ -40,6 +41,22 @@ export function TrackingTicketPage(props: {
 
   const cancelModalOpen = signal(false);
   const cancelReason = signal("");
+
+  type IkmKey = keyof Omit<SubmitVisitSurveyInput, "feedback_comment" | "submitted_channel">;
+  const surveyScores = signal<Record<IkmKey, number>>({
+    u1_persyaratan: 4,
+    u2_prosedur: 4,
+    u3_waktu: 4,
+    u4_biaya: 4,
+    u5_produk: 4,
+    u6_kompetensi: 4,
+    u7_perilaku: 4,
+    u8_pengaduan: 4,
+    u9_sarana: 4,
+  });
+  const surveyComment = signal("");
+  const surveyBusy = signal(false);
+  const surveyError = signal<string | null>(null);
 
   async function loadVisit(code: string, token: string): Promise<void> {
     const cleanCode = code.trim().toUpperCase();
@@ -125,6 +142,39 @@ export function TrackingTicketPage(props: {
       );
     } finally {
       actionBusy.set(false);
+    }
+  }
+
+  function setSurveyScore(key: IkmKey, val: number): void {
+    surveyScores.set({ ...surveyScores(), [key]: val });
+  }
+
+  async function handleSubmitSurvey(): Promise<void> {
+    const cur = detail();
+    if (!cur) return;
+    surveyError.set(null);
+    surveyBusy.set(true);
+    try {
+      const updated = await submitPublicVisitSurvey(
+        cur.data.visit_code,
+        tokenInput(),
+        {
+          ...surveyScores(),
+          feedback_comment: surveyComment().trim() || null,
+          submitted_channel: "web_tracking",
+        },
+      );
+      detail.set(updated);
+      surveyComment.set("");
+      feedback.set("Terima kasih! Penilaian Survei Kepuasan Masyarakat (IKM) Anda berhasil dicatat.");
+    } catch (err) {
+      surveyError.set(
+        err instanceof ApiError
+          ? err.firstError()
+          : "Gagal mengirim Survei Kepuasan Masyarakat.",
+      );
+    } finally {
+      surveyBusy.set(false);
     }
   }
 
@@ -401,6 +451,103 @@ export function TrackingTicketPage(props: {
             </View>
           </If>
         </Card>
+
+        {/* IKM Survey Section (PermenPANRB No. 14/2017) */}
+        <If when={Boolean(detail()?.survey_eligible) && !detail()?.survey}>
+          <Card>
+            <SectionHeader
+              title={id.ikm.title}
+              subtitle={id.ikm.subtitle}
+            />
+            <If when={Boolean(surveyError())}>
+              <AlertBanner tone="danger" message={surveyError() ?? ""} />
+            </If>
+            <View class="gap-3">
+              <Each of={id.ikm.elements}>
+                {(el) => (
+                  <View class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 gap-2">
+                    <View class="gap-0.5">
+                      <Text class="text-xs font-bold text-[#0f2d52]">
+                        {el().code}. {el().label}
+                      </Text>
+                      <Text class="text-[11px] text-slate-600">{el().desc}</Text>
+                    </View>
+                    <View class="flex-row flex-wrap gap-2">
+                      <Each of={id.ikm.scoreLabels}>
+                        {(opt) => {
+                          const selected = () =>
+                            surveyScores()[el().key as IkmKey] === opt().value;
+                          return (
+                            <AppButton
+                              testID={`ikm-${el().key}-${opt().value}`}
+                              label={`${opt().short} · ${opt().label}`}
+                              size="sm"
+                              variant={selected() ? "primary" : "secondary"}
+                              onPress={() =>
+                                setSurveyScore(el().key as IkmKey, opt().value)
+                              }
+                            />
+                          );
+                        }}
+                      </Each>
+                    </View>
+                  </View>
+                )}
+              </Each>
+              <AppInput
+                testID="ikm-comment-input"
+                label={id.ikm.commentLabel}
+                multiline
+                value={surveyComment()}
+                placeholder={id.ikm.commentPlaceholder}
+                onChange={(val) => surveyComment.set(val)}
+              />
+              <View class="flex-row justify-end">
+                <AppButton
+                  testID="ikm-submit-btn"
+                  label={id.ikm.submitButton}
+                  variant="success"
+                  busy={surveyBusy()}
+                  onPress={() => void handleSubmitSurvey()}
+                />
+              </View>
+            </View>
+          </Card>
+        </If>
+
+        <If when={Boolean(detail()?.survey)}>
+          <Card>
+            <SectionHeader
+              title={id.ikm.submittedTitle}
+              subtitle={`Dikirim pada ${formatDateTimeId(detail()?.survey?.submitted_at)}`}
+              right={
+                <Badge
+                  label={`Mutu ${detail()?.survey?.service_grade ?? "-"} (${detail()?.survey?.service_label ?? "-"})`}
+                  tone="success"
+                />
+              }
+            />
+            <View class="flex-row flex-wrap gap-3">
+              <View class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5">
+                <Text class="text-[11px] text-emerald-800 font-semibold">Nilai IKM Konversi</Text>
+                <Text class="text-xl font-bold text-emerald-950">
+                  {detail()?.survey?.ikm_value.toFixed(2)} / 100
+                </Text>
+              </View>
+              <View class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5">
+                <Text class="text-[11px] text-slate-600 font-semibold">Nilai Rata-Rata (NRR)</Text>
+                <Text class="text-xl font-bold text-slate-900">
+                  {detail()?.survey?.nrr_score.toFixed(2)} / 4.00
+                </Text>
+              </View>
+            </View>
+            <If when={Boolean(detail()?.survey?.feedback_comment)}>
+              <Text class="text-xs text-slate-700 pt-1">
+                Saran Anda: "{detail()?.survey?.feedback_comment}"
+              </Text>
+            </If>
+          </Card>
+        </If>
 
         {/* Timeline Events */}
         <Card>

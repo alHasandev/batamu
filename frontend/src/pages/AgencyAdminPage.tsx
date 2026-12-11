@@ -11,6 +11,7 @@ import {
   deleteAgencyDepartment,
   deleteAgencyLocation,
   deleteAgencyUser,
+  getAgencyIkmReport,
   getAgencyReportSummary,
   getAgencySettings,
   listAgencyDepartments,
@@ -26,6 +27,7 @@ import {
   uploadAgencyLogo,
 } from "../api/client";
 import type {
+  AgencyIkmReport,
   AgencyReportSummary,
   AgencySettingsView,
   AgencyUserView,
@@ -98,6 +100,7 @@ export function AgencyAdminPage(): JSX.Element {
   const reportLocId = signal<string | null>(null);
   const reportKind = signal<string | null>(null);
   const reportSummary = signal<AgencyReportSummary | null>(null);
+  const ikmReport = signal<AgencyIkmReport | null>(null);
   const reportLoading = signal(false);
 
   // Visits & PII Unmask
@@ -162,14 +165,22 @@ export function AgencyAdminPage(): JSX.Element {
   async function loadReports(): Promise<void> {
     reportLoading.set(true);
     try {
-      const summary = await getAgencyReportSummary({
-        from: reportFrom().trim() || undefined,
-        to: reportTo().trim() || undefined,
-        department_id: reportDeptId(),
-        location_id: reportLocId(),
-        visit_kind: reportKind(),
-      });
+      const [summary, ikm] = await Promise.all([
+        getAgencyReportSummary({
+          from: reportFrom().trim() || undefined,
+          to: reportTo().trim() || undefined,
+          department_id: reportDeptId(),
+          location_id: reportLocId(),
+          visit_kind: reportKind(),
+        }),
+        getAgencyIkmReport({
+          from: reportFrom().trim() || undefined,
+          to: reportTo().trim() || undefined,
+          department_id: reportDeptId(),
+        }),
+      ]);
       reportSummary.set(summary);
+      ikmReport.set(ikm);
     } catch (err) {
       error.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat ringkasan statistik OPD.",
@@ -756,7 +767,88 @@ export function AgencyAdminPage(): JSX.Element {
                 hint={`Teranonimkan UU PDP: ${reportSummary()?.totals.anonymized_count ?? 0}`}
                 tone="amber"
               />
+              <StatCard
+                label="Indeks Kepuasan (IKM)"
+                value={
+                  reportSummary()?.ikm_summary.respondent_count
+                    ? reportSummary()!.ikm_summary.ikm_value.toFixed(2)
+                    : "-"
+                }
+                hint={
+                  reportSummary()?.ikm_summary.service_grade
+                    ? `Mutu ${reportSummary()?.ikm_summary.service_grade} (${reportSummary()?.ikm_summary.service_label}) · ${reportSummary()?.ikm_summary.respondent_count} responden`
+                    : "Belum ada responden survei"
+                }
+                tone="emerald"
+              />
             </View>
+
+            <If when={Boolean(ikmReport())}>
+              <Card>
+                <SectionHeader
+                  title="Rekap Survei Kepuasan Masyarakat (IKM — PermenPANRB 14/2017)"
+                  subtitle={`Responden: ${ikmReport()?.respondent_count ?? 0} dari ${ikmReport()?.eligible_visit_count ?? 0} kunjungan selesai (${ikmReport()?.response_rate_percent ?? 0}%) · NRR Tertimbang: ${ikmReport()?.nrr_weighted.toFixed(3) ?? "0.000"}`}
+                  right={
+                    <If when={Boolean(ikmReport()?.service_grade)}>
+                      <Badge
+                        label={`IKM ${ikmReport()?.ikm_value.toFixed(2)} · Mutu ${ikmReport()?.service_grade} (${ikmReport()?.service_label})`}
+                        tone="success"
+                      />
+                    </If>
+                  }
+                />
+                <View class="flex-row flex-wrap gap-5">
+                  <View class="flex-1 min-w-[290px] gap-2">
+                    <Text class="text-xs font-bold text-slate-700">Nilai Rata-Rata 9 Unsur Pelayanan</Text>
+                    <Each of={ikmReport()?.elements ?? []}>
+                      {(el) => (
+                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
+                          <Text class="text-xs text-slate-800 flex-1">
+                            {el().code}. {el().label}
+                          </Text>
+                          <Text class="text-xs font-bold text-[#0f2d52]">
+                            {el().average_score.toFixed(2)} (tertimbang {el().weighted_score.toFixed(3)})
+                          </Text>
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+
+                  <View class="flex-1 min-w-[260px] gap-2">
+                    <Text class="text-xs font-bold text-slate-700">
+                      IKM per {id.glossary.department} & Saran Tamu (Tanpa PII)
+                    </Text>
+                    <Each of={ikmReport()?.by_department ?? []}>
+                      {(d) => (
+                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
+                          <Text class="text-xs text-slate-800">
+                            {d().department_code} — {d().department_name} ({d().respondent_count})
+                          </Text>
+                          <Badge
+                            label={`${d().ikm_value.toFixed(2)} (${d().service_grade ?? "-"})`}
+                            tone="info"
+                          />
+                        </View>
+                      )}
+                    </Each>
+                    <If when={(ikmReport()?.recent_feedbacks.length ?? 0) > 0}>
+                      <Text class="text-xs font-bold text-slate-700 pt-2">Masukan Terbaru</Text>
+                      <Each of={ikmReport()?.recent_feedbacks ?? []}>
+                        {(fb) => (
+                          <View class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 gap-0.5">
+                            <View class="flex-row items-center justify-between gap-2">
+                              <Text class="text-[11px] font-bold text-slate-800">{fb().department_name}</Text>
+                              <Badge label={`Mutu ${fb().service_grade}`} tone="neutral" />
+                            </View>
+                            <Text class="text-xs text-slate-700">"{fb().feedback_comment}"</Text>
+                          </View>
+                        )}
+                      </Each>
+                    </If>
+                  </View>
+                </View>
+              </Card>
+            </If>
 
             <View class="flex-row flex-wrap gap-5">
               <Card class="flex-1 min-w-[290px]">

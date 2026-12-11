@@ -7,6 +7,7 @@ import {
   createParentAgencyAdmin,
   deleteParentAgency,
   getParentAgencyDetail,
+  getParentIkmReport,
   getParentReportOverview,
   listParentAgencies,
   listParentAuditLogs,
@@ -16,6 +17,7 @@ import type {
   AuditLogView,
   ParentAgencyDetailResponse,
   ParentAgencyView,
+  ParentIkmReport,
   ParentReportOverview,
 } from "../api/types";
 import {
@@ -58,6 +60,7 @@ export function ParentPortalPage(): JSX.Element {
   const toDate = signal("");
   const filterAgencyId = signal<string | null>(null);
   const overview = signal<ParentReportOverview | null>(null);
+  const ikmReport = signal<ParentIkmReport | null>(null);
   const overviewLoading = signal(false);
 
   // Agencies management
@@ -100,12 +103,20 @@ export function ParentPortalPage(): JSX.Element {
   async function loadOverview(): Promise<void> {
     overviewLoading.set(true);
     try {
-      const res = await getParentReportOverview({
-        from: fromDate().trim() || undefined,
-        to: toDate().trim() || undefined,
-        agency_id: filterAgencyId(),
-      });
+      const [res, ikm] = await Promise.all([
+        getParentReportOverview({
+          from: fromDate().trim() || undefined,
+          to: toDate().trim() || undefined,
+          agency_id: filterAgencyId(),
+        }),
+        getParentIkmReport({
+          from: fromDate().trim() || undefined,
+          to: toDate().trim() || undefined,
+          agency_id: filterAgencyId(),
+        }),
+      ]);
       overview.set(res);
+      ikmReport.set(ikm);
     } catch (err) {
       error.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat overview lintas OPD.",
@@ -407,7 +418,75 @@ export function ParentPortalPage(): JSX.Element {
                 hint={`Dianonimkan UU PDP: ${overview()?.totals.anonymized_count ?? 0}`}
                 tone="amber"
               />
+              <StatCard
+                label="IKM Lintas OPD"
+                value={
+                  overview()?.ikm_summary.respondent_count
+                    ? overview()!.ikm_summary.ikm_value.toFixed(2)
+                    : "-"
+                }
+                hint={
+                  overview()?.ikm_summary.service_grade
+                    ? `Mutu ${overview()?.ikm_summary.service_grade} (${overview()?.ikm_summary.service_label}) · ${overview()?.ikm_summary.respondent_count} responden`
+                    : "Belum ada responden survei"
+                }
+                tone="emerald"
+              />
             </View>
+
+            <If when={Boolean(ikmReport())}>
+              <Card>
+                <SectionHeader
+                  title="Rekapitulasi Indeks Kepuasan Masyarakat (IKM) Lintas OPD"
+                  subtitle={`Responden: ${ikmReport()?.respondent_count ?? 0} dari ${ikmReport()?.eligible_visit_count ?? 0} kunjungan selesai (${ikmReport()?.response_rate_percent ?? 0}%)`}
+                  right={
+                    <If when={Boolean(ikmReport()?.service_grade)}>
+                      <Badge
+                        label={`IKM ${ikmReport()?.ikm_value.toFixed(2)} · Mutu ${ikmReport()?.service_grade} (${ikmReport()?.service_label})`}
+                        tone="success"
+                      />
+                    </If>
+                  }
+                />
+                <View class="flex-row flex-wrap gap-5">
+                  <View class="flex-1 min-w-[280px] gap-2">
+                    <Text class="text-xs font-bold text-slate-700">Rata-Rata 9 Unsur PermenPANRB 14/2017</Text>
+                    <Each of={ikmReport()?.elements ?? []}>
+                      {(el) => (
+                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5">
+                          <Text class="text-xs text-slate-800">
+                            {el().code}. {el().label}
+                          </Text>
+                          <Text class="text-xs font-bold text-[#0f2d52]">
+                            {el().average_score.toFixed(2)}
+                          </Text>
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+                  <View class="flex-1 min-w-[260px] gap-2">
+                    <Text class="text-xs font-bold text-slate-700">Peringkat IKM per OPD</Text>
+                    <Each of={ikmReport()?.by_agency ?? []}>
+                      {(ag) => (
+                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
+                          <Text class="text-xs text-slate-800">
+                            {ag().short_name} ({ag().respondent_count} resp.)
+                          </Text>
+                          <Badge
+                            label={
+                              ag().service_grade
+                                ? `${ag().ikm_value.toFixed(2)} · Mutu ${ag().service_grade}`
+                                : "Belum ada data"
+                            }
+                            tone={ag().service_grade ? "success" : "neutral"}
+                          />
+                        </View>
+                      )}
+                    </Each>
+                  </View>
+                </View>
+              </Card>
+            </If>
 
             <Card>
               <SectionHeader title="Peringkat & Kinerja Kunjungan per OPD (Tanpa PII)" />

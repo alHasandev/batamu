@@ -7,6 +7,7 @@ mod user;
 mod visit;
 mod visit_event;
 mod visit_member;
+mod visit_survey;
 
 pub use agency::{Agency, AgencyFactory, AgencyPolicy};
 pub use audit_log::{AuditLog, AuditLogFactory, AuditLogPolicy};
@@ -19,3 +20,4 @@ pub use user::{User, UserFactory, UserPolicy, UserRole};
 pub use visit::{IdDocType, PartyType, Visit, VisitFactory, VisitKind, VisitPolicy, VisitStatus};
 pub use visit_event::{VisitEvent, VisitEventFactory, VisitEventPolicy};
 pub use visit_member::{VisitMember, VisitMemberFactory, VisitMemberPolicy};
+pub use visit_survey::{SurveyChannel, VisitSurvey, VisitSurveyFactory, VisitSurveyPolicy};

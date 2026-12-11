@@ -7,9 +7,10 @@ use serde_json::json;
 
 use crate::actions::audit::{AuditEntry, record_audit_log};
 use crate::actions::visits::{CURRENT_PRIVACY_POLICY_VERSION, encrypt_and_mask_pii, record_visit_event};
+use crate::domain::ikm::{IkmScores, calculate_survey_metrics};
 use crate::models::{
-    Agency, Department, IdDocType, Location, Notification, NotificationChannel, NotificationStatus, PartyType, User,
-    UserRole, Visit, VisitKind, VisitMember, VisitStatus,
+    Agency, Department, IdDocType, Location, Notification, NotificationChannel, NotificationStatus, PartyType,
+    SurveyChannel, User, UserRole, Visit, VisitKind, VisitMember, VisitStatus, VisitSurvey,
 };
 use crate::services::pii;
 
@@ -324,6 +325,49 @@ async fn ensure_demo_visit(spec: DemoVisitSpec<'_>) -> laravel::Result<()> {
     Ok(())
 }
 
+async fn ensure_demo_survey(
+    visit_code: &str,
+    scores: IkmScores,
+    comment: &str,
+    channel: SurveyChannel,
+) -> laravel::Result<()> {
+    let Some(visit) = Visit::query().filter(Visit::visit_code.eq(visit_code)).first().await? else {
+        return Ok(());
+    };
+    if VisitSurvey::query()
+        .filter(VisitSurvey::visit_id.eq(visit.id))
+        .exists()
+        .await?
+    {
+        return Ok(());
+    }
+    let metrics = calculate_survey_metrics(&scores);
+    let submitted_at = visit.checked_out_at.unwrap_or_else(|| laravel::now().timestamp());
+
+    create!(VisitSurvey {
+        agency_id: visit.agency_id,
+        department_id: visit.department_id,
+        visit_id: visit.id,
+        u1_persyaratan: scores.u1_persyaratan,
+        u2_prosedur: scores.u2_prosedur,
+        u3_waktu: scores.u3_waktu,
+        u4_biaya: scores.u4_biaya,
+        u5_produk: scores.u5_produk,
+        u6_kompetensi: scores.u6_kompetensi,
+        u7_perilaku: scores.u7_perilaku,
+        u8_pengaduan: scores.u8_pengaduan,
+        u9_sarana: scores.u9_sarana,
+        nrr_score: metrics.nrr_score,
+        ikm_value: metrics.ikm_value,
+        service_grade: metrics.service_grade,
+        feedback_comment: Some(comment.to_owned()),
+        submitted_channel: channel,
+        submitted_at,
+    })
+    .await?;
+
+    Ok(())
+}
 fn wib_ts(date: laravel::time::civil::Date, hour: i8, minute: i8) -> Timestamp {
     date.at(hour, minute, 0, 0)
         .in_tz("Asia/Jakarta")
@@ -972,6 +1016,42 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
             event_note: Some("Berkas diterima Sekretariat Bappeda."),
             notify_user: None,
         })
+        .await?;
+
+        ensure_demo_survey(
+            "VST-20261210-DKI005",
+            IkmScores {
+                u1_persyaratan: 4,
+                u2_prosedur: 4,
+                u3_waktu: 4,
+                u4_biaya: 4,
+                u5_produk: 4,
+                u6_kompetensi: 4,
+                u7_perilaku: 4,
+                u8_pengaduan: 3,
+                u9_sarana: 4,
+            },
+            "Proses penerimaan tamu sangat tertib dan ruang tunggu nyaman.",
+            SurveyChannel::WebTracking,
+        )
+        .await?;
+
+        ensure_demo_survey(
+            "VST-20261210-BPD003",
+            IkmScores {
+                u1_persyaratan: 4,
+                u2_prosedur: 3,
+                u3_waktu: 4,
+                u4_biaya: 4,
+                u5_produk: 3,
+                u6_kompetensi: 4,
+                u7_perilaku: 4,
+                u8_pengaduan: 3,
+                u9_sarana: 3,
+            },
+            "Petugas lobi ramah dan alur penyerahan berkas cepat.",
+            SurveyChannel::Kiosk,
+        )
         .await?;
 
         Ok::<_, laravel::Error>(())

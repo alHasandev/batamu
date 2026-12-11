@@ -167,6 +167,8 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           can_confirm_reschedule: currentStatus === "rescheduled",
           can_cancel: currentStatus === "rescheduled" || currentStatus === "approved",
           has_qr_pass: currentStatus === "approved",
+          survey_eligible: false,
+          survey: null,
         },
       }),
       [`POST ${BASE}/public/visits/VST-20261214-000101/confirm-reschedule`]: () => {
@@ -183,6 +185,8 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
             can_confirm_reschedule: false,
             can_cancel: true,
             has_qr_pass: true,
+            survey_eligible: false,
+            survey: null,
           },
         };
       },
@@ -710,11 +714,34 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
             auto_closed_unreported_count: 1,
             anonymized_count: 3,
           },
+          ikm_summary: { respondent_count: 10, ikm_value: 91.25, service_grade: "A", service_label: "Sangat Baik" },
           by_status: { submitted: 1, approved: 5, rejected: 2, rescheduled: 0, checked_in: 3, checked_out: 12, auto_closed_unreported: 1, cancelled: 0, expired: 0 },
           by_department: [{ department_id: DEPT_SPBE.id, department_name: DEPT_SPBE.name, department_code: "APTIKA", total_visits: 24, scheduled_count: 18, walk_in_count: 6, total_actual_guests: 38, auto_closed_unreported_count: 1 }],
           by_location: [{ location_id: LOC_LOBI.id, location_name: LOC_LOBI.name, total_visits: 24 }],
           by_purpose_category: [{ purpose_category: "Koordinasi", total_visits: 15 }],
           daily_series: [],
+        },
+      },
+      [`GET ${BASE}/agency/reports/ikm*`]: {
+        body: {
+          agency: { id: AGENCY_DISKOMINFO.id, slug: "diskominfo", name: AGENCY_DISKOMINFO.name, short_name: "DISKOMINFO" },
+          period: { from: null, to: null, timezone: "Asia/Jakarta" },
+          respondent_count: 10,
+          eligible_visit_count: 13,
+          response_rate_percent: 76.92,
+          nrr_weighted: 3.65,
+          ikm_value: 91.25,
+          service_grade: "A",
+          service_label: "Sangat Baik",
+          elements: [
+            { code: "U1", label: "Persyaratan", average_score: 3.8, weighted_score: 0.4222 },
+          ],
+          by_department: [
+            { department_id: DEPT_SPBE.id, department_name: DEPT_SPBE.name, department_code: "APTIKA", respondent_count: 10, ikm_value: 91.25, service_grade: "A", service_label: "Sangat Baik" },
+          ],
+          recent_feedbacks: [
+            { department_name: DEPT_SPBE.name, ikm_value: 91.25, service_grade: "A", feedback_comment: "Pelayanan sangat tertib.", submitted_channel: "web_tracking", submitted_at: "2026-12-10T05:00:00Z" },
+          ],
         },
       },
     },
@@ -801,6 +828,7 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
             approval_rate_percent: 88.5,
             anonymized_count: 12,
           },
+          ikm_summary: { respondent_count: 15, ikm_value: 89.4, service_grade: "A", service_label: "Sangat Baik" },
           by_status: { submitted: 5, approved: 20, rejected: 8, rescheduled: 2, checked_in: 10, checked_out: 71, auto_closed_unreported: 4, cancelled: 0, expired: 0 },
           by_agency: [
             {
@@ -820,6 +848,33 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
             },
           ],
           daily_series: [],
+        },
+      },
+      [`GET ${BASE}/parent/reports/ikm*`]: {
+        body: {
+          period: { from: null, to: null, timezone: "Asia/Jakarta" },
+          respondent_count: 15,
+          eligible_visit_count: 75,
+          response_rate_percent: 20,
+          nrr_weighted: 3.576,
+          ikm_value: 89.4,
+          service_grade: "A",
+          service_label: "Sangat Baik",
+          elements: [{ code: "U1", label: "Persyaratan", average_score: 3.7, weighted_score: 0.411 }],
+          by_agency: [
+            {
+              agency_id: AGENCY_DISKOMINFO.id,
+              slug: "diskominfo",
+              name: AGENCY_DISKOMINFO.name,
+              short_name: "DISKOMINFO",
+              respondent_count: 15,
+              eligible_visit_count: 50,
+              response_rate_percent: 30,
+              ikm_value: 89.4,
+              service_grade: "A",
+              service_label: "Sangat Baik",
+            },
+          ],
         },
       },
       [`GET ${BASE}/parent/agencies*`]: { body: { data: parentAgencies } },
@@ -1009,8 +1064,25 @@ test("layout responsif mobile dan alur CRUD master data + pelimpahan + buat admi
             approved_or_attended_count: 0, rejected_count: 0, approval_rate_percent: 0,
             auto_closed_unreported_count: 0, anonymized_count: 0,
           },
+          ikm_summary: { respondent_count: 0, ikm_value: 0, service_grade: null, service_label: "Belum Ada Responden" },
           by_status: { submitted: 0, approved: 0, rejected: 0, rescheduled: 0, checked_in: 0, checked_out: 0, auto_closed_unreported: 0, cancelled: 0, expired: 0 },
           by_department: [], by_location: [], by_purpose_category: [], daily_series: [],
+        },
+      },
+      [`GET ${BASE}/agency/reports/ikm*`]: {
+        body: {
+          agency: { id: AGENCY_DISKOMINFO.id, slug: "diskominfo", name: AGENCY_DISKOMINFO.name, short_name: "DISKOMINFO" },
+          period: { from: null, to: null, timezone: "Asia/Jakarta" },
+          respondent_count: 0,
+          eligible_visit_count: 0,
+          response_rate_percent: 0,
+          nrr_weighted: 0,
+          ikm_value: 0,
+          service_grade: null,
+          service_label: "Belum Ada Responden",
+          elements: [],
+          by_department: [],
+          recent_feedbacks: [],
         },
       },
       [`GET ${BASE}/agency/visits`]: { body: { data: [] } },
@@ -1107,5 +1179,89 @@ test("layout responsif mobile dan alur CRUD master data + pelimpahan + buat admi
   await crudApp.type("id:admin-retention-days", "180");
   await crudApp.press("id:admin-save-settings-btn");
   await crudApp.waitFor("text:Pengaturan OPD dan kop surat berhasil disimpan.");
+});
+
+test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan melihat mutu pelayanan", async () => {
+  let submittedSurvey: Record<string, unknown> | null = null;
+
+  const app = await open("./App.tsx", {
+    platform: "web",
+    width: 1280,
+    height: 900,
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-ikm-1" } },
+      [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+      [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
+      [`GET ${BASE}/public/visits/VST-20261210-IKM999*`]: () => ({
+        body: {
+          data: makeVisit({ visit_code: "VST-20261210-IKM999", status: "checked_out" }),
+          agency: AGENCY_DISKOMINFO,
+          department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
+          location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
+          host: { id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title },
+          members: [],
+          events: [],
+          can_confirm_reschedule: false,
+          can_cancel: false,
+          has_qr_pass: false,
+          survey_eligible: true,
+          survey: submittedSurvey,
+        },
+      }),
+      [`POST ${BASE}/public/visits/VST-20261210-IKM999/survey`]: (req) => {
+        expect(req.body).toContain("Pelayanan sangat memuaskan");
+        submittedSurvey = {
+          id: "surv-1",
+          u1_persyaratan: 4,
+          u2_prosedur: 4,
+          u3_waktu: 4,
+          u4_biaya: 4,
+          u5_produk: 4,
+          u6_kompetensi: 4,
+          u7_perilaku: 4,
+          u8_pengaduan: 4,
+          u9_sarana: 3,
+          nrr_score: 3.8889,
+          ikm_value: 97.22,
+          service_grade: "A",
+          service_label: "Sangat Baik",
+          feedback_comment: "Pelayanan sangat memuaskan",
+          submitted_channel: "web_tracking",
+          submitted_at: "2026-12-11T08:00:00Z",
+        };
+        return {
+          status: 201,
+          body: {
+            data: makeVisit({ visit_code: "VST-20261210-IKM999", status: "checked_out" }),
+            agency: AGENCY_DISKOMINFO,
+            department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
+            location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
+            host: { id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title },
+            members: [],
+            events: [],
+            can_confirm_reschedule: false,
+            can_cancel: false,
+            has_qr_pass: false,
+            survey_eligible: true,
+            survey: submittedSurvey,
+          },
+        };
+      },
+    },
+  });
+
+  await app.press("id:nav-track");
+  await app.waitFor("id:track-code-input");
+  await app.type("id:track-code-input", "VST-20261210-IKM999");
+  await app.type("id:track-token-input", "tok-ikm-999");
+  await app.press("id:track-lookup-btn");
+
+  await app.waitFor("id:ikm-submit-btn");
+  await app.press("id:ikm-u9_sarana-3");
+  await app.type("id:ikm-comment-input", "Pelayanan sangat memuaskan");
+  await app.press("id:ikm-submit-btn");
+
+  await app.waitFor("text:Terima Kasih — Survei IKM Telah Tercatat");
+  await app.waitFor("text:97.22 / 100");
 });
 

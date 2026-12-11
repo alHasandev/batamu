@@ -23,6 +23,7 @@ pub fn routes(route: &mut Router) {
             public::visit_reschedule_confirmations::store,
         );
         route.post("/visits/{code}/cancel", public::visit_cancellations::store);
+        route.post("/visits/{code}/survey", public::visit_surveys::store);
     });
 
     route.prefix("/kiosk").group(|route| {
@@ -88,6 +89,7 @@ pub fn routes(route: &mut Router) {
             route.patch("/settings", agency::settings::update);
             route.post("/settings/logo", agency::settings::upload_logo);
             route.get("/reports/summary", agency::reports::summary);
+            route.get("/reports/ikm", agency::reports::ikm);
             route.get("/reports/export", agency::report_exports::show);
         });
 
@@ -113,6 +115,7 @@ pub fn routes(route: &mut Router) {
             route.delete("/agencies/{agency}", parent::agencies::destroy);
             route.post("/agencies/{agency}/admin-user", parent::agency_admins::store);
             route.get("/reports/overview", parent::reports::overview);
+            route.get("/reports/ikm", parent::reports::ikm);
             route.get("/audit-logs", parent::audit_logs::index);
         });
 }

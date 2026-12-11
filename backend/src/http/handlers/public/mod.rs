@@ -2,6 +2,7 @@ pub mod agencies;
 pub mod visit_cancellations;
 pub mod visit_qr_passes;
 pub mod visit_reschedule_confirmations;
+pub mod visit_surveys;
 pub mod visits;
 
 use laravel::prelude::*;
@@ -9,9 +10,11 @@ use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use serde::Serialize;
 
+use crate::domain::ikm::grade_and_label_for_ikm;
 use crate::domain::visit_state;
 use crate::models::{
-    Agency, Department, IdDocType, Location, PartyType, User, Visit, VisitEvent, VisitKind, VisitMember, VisitStatus,
+    Agency, Department, IdDocType, Location, PartyType, SurveyChannel, User, Visit, VisitEvent, VisitKind, VisitMember,
+    VisitStatus, VisitSurvey,
 };
 use crate::services::pii;
 
@@ -203,6 +206,52 @@ impl From<Visit> for PublicVisitView {
 }
 
 #[derive(Serialize)]
+pub struct PublicVisitSurveyView {
+    pub id: Uuid,
+    pub u1_persyaratan: i16,
+    pub u2_prosedur: i16,
+    pub u3_waktu: i16,
+    pub u4_biaya: i16,
+    pub u5_produk: i16,
+    pub u6_kompetensi: i16,
+    pub u7_perilaku: i16,
+    pub u8_pengaduan: i16,
+    pub u9_sarana: i16,
+    pub nrr_score: f64,
+    pub ikm_value: f64,
+    pub service_grade: String,
+    pub service_label: String,
+    pub feedback_comment: Option<String>,
+    pub submitted_channel: SurveyChannel,
+    pub submitted_at: Timestamp,
+}
+
+impl From<VisitSurvey> for PublicVisitSurveyView {
+    fn from(s: VisitSurvey) -> Self {
+        let (_, label) = grade_and_label_for_ikm(s.ikm_value);
+        Self {
+            id: s.id,
+            u1_persyaratan: s.u1_persyaratan,
+            u2_prosedur: s.u2_prosedur,
+            u3_waktu: s.u3_waktu,
+            u4_biaya: s.u4_biaya,
+            u5_produk: s.u5_produk,
+            u6_kompetensi: s.u6_kompetensi,
+            u7_perilaku: s.u7_perilaku,
+            u8_pengaduan: s.u8_pengaduan,
+            u9_sarana: s.u9_sarana,
+            nrr_score: s.nrr_score,
+            ikm_value: s.ikm_value,
+            service_grade: s.service_grade,
+            service_label: label.to_owned(),
+            feedback_comment: s.feedback_comment,
+            submitted_channel: s.submitted_channel,
+            submitted_at: s.submitted_at,
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub struct PublicVisitDetailResponse {
     pub data: PublicVisitView,
     pub agency: PublicAgencySummary,
@@ -214,6 +263,8 @@ pub struct PublicVisitDetailResponse {
     pub can_confirm_reschedule: bool,
     pub can_cancel: bool,
     pub has_qr_pass: bool,
+    pub survey_eligible: bool,
+    pub survey: Option<PublicVisitSurveyView>,
 }
 
 #[laravel::query]
@@ -295,12 +346,22 @@ pub async fn build_public_visit_detail(visit: Visit) -> laravel::Result<PublicVi
         .map(PublicVisitEventView::from)
         .collect();
 
+    let survey = VisitSurvey::query()
+        .filter(VisitSurvey::visit_id.eq(visit.id) & VisitSurvey::agency_id.eq(visit.agency_id))
+        .first()
+        .await?
+        .map(PublicVisitSurveyView::from);
+
     let can_confirm_reschedule = visit.status == VisitStatus::Rescheduled;
     let can_cancel = matches!(
         visit.status,
         VisitStatus::Submitted | VisitStatus::Rescheduled | VisitStatus::Approved
     );
     let has_qr_pass = visit_state::can_issue_qr_pass(visit.status);
+    let survey_eligible = matches!(
+        visit.status,
+        VisitStatus::CheckedOut | VisitStatus::AutoClosedUnreported
+    );
 
     Ok(PublicVisitDetailResponse {
         data: PublicVisitView::from(visit),
@@ -313,5 +374,7 @@ pub async fn build_public_visit_detail(visit: Visit) -> laravel::Result<PublicVi
         can_confirm_reschedule,
         can_cancel,
         has_qr_pass,
+        survey_eligible,
+        survey,
     })
 }

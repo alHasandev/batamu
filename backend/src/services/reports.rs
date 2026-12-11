@@ -9,6 +9,7 @@ use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str};
 use rust_xlsxwriter::{Color, Format, FormatAlign, FormatBorder, Workbook};
 use serde::{Deserialize, Serialize};
 
+use crate::domain::ikm::{IkmElementBreakdown, aggregate_ikm_from_sums};
 use crate::domain::schedule::resolve_timezone;
 use crate::models::{Agency, IdDocType, PartyType, User, UserRole, VisitKind, VisitStatus};
 use crate::services::storage;
@@ -157,10 +158,84 @@ pub struct DailyReportItem {
 }
 
 #[derive(Clone, Debug, Serialize)]
+pub struct IkmSummaryCard {
+    pub respondent_count: i64,
+    pub ikm_value: f64,
+    pub service_grade: Option<String>,
+    pub service_label: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct DepartmentIkmItem {
+    pub department_id: Uuid,
+    pub department_name: String,
+    pub department_code: String,
+    pub respondent_count: i64,
+    pub ikm_value: f64,
+    pub service_grade: Option<String>,
+    pub service_label: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct IkmFeedbackItem {
+    pub department_name: String,
+    pub ikm_value: f64,
+    pub service_grade: String,
+    pub feedback_comment: String,
+    pub submitted_channel: String,
+    pub submitted_at: Timestamp,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct AgencyIkmReport {
+    pub agency: ReportAgencyHeader,
+    pub period: ReportPeriod,
+    pub respondent_count: i64,
+    pub eligible_visit_count: i64,
+    pub response_rate_percent: f64,
+    pub nrr_weighted: f64,
+    pub ikm_value: f64,
+    pub service_grade: Option<String>,
+    pub service_label: String,
+    pub elements: Vec<IkmElementBreakdown>,
+    pub by_department: Vec<DepartmentIkmItem>,
+    pub recent_feedbacks: Vec<IkmFeedbackItem>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct AgencyIkmOverviewItem {
+    pub agency_id: Uuid,
+    pub slug: String,
+    pub name: String,
+    pub short_name: String,
+    pub respondent_count: i64,
+    pub eligible_visit_count: i64,
+    pub response_rate_percent: f64,
+    pub ikm_value: f64,
+    pub service_grade: Option<String>,
+    pub service_label: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ParentIkmReport {
+    pub period: ReportPeriod,
+    pub respondent_count: i64,
+    pub eligible_visit_count: i64,
+    pub response_rate_percent: f64,
+    pub nrr_weighted: f64,
+    pub ikm_value: f64,
+    pub service_grade: Option<String>,
+    pub service_label: String,
+    pub elements: Vec<IkmElementBreakdown>,
+    pub by_agency: Vec<AgencyIkmOverviewItem>,
+}
+
+#[derive(Clone, Debug, Serialize)]
 pub struct AgencyReportSummary {
     pub agency: ReportAgencyHeader,
     pub period: ReportPeriod,
     pub totals: AgencyReportTotals,
+    pub ikm_summary: IkmSummaryCard,
     pub by_status: StatusCounts,
     pub by_department: Vec<DepartmentReportItem>,
     pub by_location: Vec<LocationReportItem>,
@@ -206,6 +281,7 @@ pub struct AgencyOverviewItem {
 pub struct ParentReportOverview {
     pub period: ReportPeriod,
     pub totals: ParentOverviewTotals,
+    pub ikm_summary: IkmSummaryCard,
     pub by_status: StatusCounts,
     pub by_agency: Vec<AgencyOverviewItem>,
     pub daily_series: Vec<DailyReportItem>,
@@ -296,6 +372,66 @@ struct AgencyVisitAggRow {
     approved_or_attended_count: i64,
     rejected_count: i64,
     total_actual_guests: i64,
+}
+
+#[derive(Debug, Default, db::FromRow)]
+struct IkmSumsRow {
+    respondent_count: i64,
+    s1: i64,
+    s2: i64,
+    s3: i64,
+    s4: i64,
+    s5: i64,
+    s6: i64,
+    s7: i64,
+    s8: i64,
+    s9: i64,
+}
+
+impl IkmSumsRow {
+    fn sums_array(&self) -> [i64; 9] {
+        [
+            self.s1, self.s2, self.s3, self.s4, self.s5, self.s6, self.s7, self.s8, self.s9,
+        ]
+    }
+}
+
+#[derive(Debug, db::FromRow)]
+struct IkmGroupSumsRow {
+    group_id: Uuid,
+    group_name: String,
+    group_code: String,
+    respondent_count: i64,
+    s1: i64,
+    s2: i64,
+    s3: i64,
+    s4: i64,
+    s5: i64,
+    s6: i64,
+    s7: i64,
+    s8: i64,
+    s9: i64,
+}
+
+#[derive(Debug, db::FromRow)]
+struct IkmFeedbackRow {
+    department_name: String,
+    ikm_value: f64,
+    service_grade: String,
+    feedback_comment: String,
+    submitted_channel: String,
+    submitted_at: Timestamp,
+}
+
+#[derive(Debug, db::FromRow)]
+struct EligibleCountRow {
+    eligible_count: i64,
+}
+
+#[derive(Debug, db::FromRow)]
+struct AgencyEligibleCountRow {
+    agency_id: Uuid,
+    eligible_count: i64,
 }
 
 #[derive(Debug, db::FromRow)]
@@ -571,6 +707,18 @@ pub async fn build_agency_report_summary(
         totals_row.approved_or_attended_count + totals_row.rejected_count,
     );
 
+    let ikm_sums_row: IkmSumsRow = select_ikm_sums(apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        Some(agency.id),
+        filters.department_id,
+        start_ts,
+        end_ts,
+    ))
+    .first()
+    .await?
+    .unwrap_or_default();
+    let ikm_agg = aggregate_ikm_from_sums(ikm_sums_row.respondent_count, ikm_sums_row.sums_array());
+
     Ok(AgencyReportSummary {
         agency: ReportAgencyHeader {
             id: agency.id,
@@ -596,6 +744,12 @@ pub async fn build_agency_report_summary(
             approval_rate_percent: approval_rate,
             auto_closed_unreported_count: totals_row.auto_closed_unreported_count,
             anonymized_count: totals_row.anonymized_count,
+        },
+        ikm_summary: IkmSummaryCard {
+            respondent_count: ikm_agg.respondent_count,
+            ikm_value: ikm_agg.ikm_value,
+            service_grade: ikm_agg.service_grade,
+            service_label: ikm_agg.service_label,
         },
         by_status: build_status_counts(status_rows),
         by_department: dept_rows
@@ -781,6 +935,18 @@ pub async fn build_parent_report_overview(filters: &ParentReportFilters) -> lara
         totals_row.approved_or_attended_count + totals_row.rejected_count,
     );
 
+    let ikm_sums_row: IkmSumsRow = select_ikm_sums(apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        filters.agency_id,
+        None,
+        start_ts,
+        end_ts,
+    ))
+    .first()
+    .await?
+    .unwrap_or_default();
+    let ikm_agg = aggregate_ikm_from_sums(ikm_sums_row.respondent_count, ikm_sums_row.sums_array());
+
     Ok(ParentReportOverview {
         period: ReportPeriod {
             from: filters.from,
@@ -801,6 +967,12 @@ pub async fn build_parent_report_overview(filters: &ParentReportFilters) -> lara
             auto_closed_unreported_count: totals_row.auto_closed_unreported_count,
             approval_rate_percent: approval_rate,
             anonymized_count: totals_row.anonymized_count,
+        },
+        ikm_summary: IkmSummaryCard {
+            respondent_count: ikm_agg.respondent_count,
+            ikm_value: ikm_agg.ikm_value,
+            service_grade: ikm_agg.service_grade,
+            service_label: ikm_agg.service_label,
         },
         by_status: build_status_counts(status_rows),
         by_agency,
@@ -2150,4 +2322,325 @@ async fn render_pdf(
         .count(i32::try_from(total_pages).unwrap_or(1));
 
     Ok(pdf.finish())
+}
+
+fn select_ikm_sums(query: db::Builder) -> db::Builder {
+    query.select([
+        db::raw!("count(*)::bigint").alias("respondent_count"),
+        db::raw!("coalesce(sum(vs.u1_persyaratan), 0)::bigint").alias("s1"),
+        db::raw!("coalesce(sum(vs.u2_prosedur), 0)::bigint").alias("s2"),
+        db::raw!("coalesce(sum(vs.u3_waktu), 0)::bigint").alias("s3"),
+        db::raw!("coalesce(sum(vs.u4_biaya), 0)::bigint").alias("s4"),
+        db::raw!("coalesce(sum(vs.u5_produk), 0)::bigint").alias("s5"),
+        db::raw!("coalesce(sum(vs.u6_kompetensi), 0)::bigint").alias("s6"),
+        db::raw!("coalesce(sum(vs.u7_perilaku), 0)::bigint").alias("s7"),
+        db::raw!("coalesce(sum(vs.u8_pengaduan), 0)::bigint").alias("s8"),
+        db::raw!("coalesce(sum(vs.u9_sarana), 0)::bigint").alias("s9"),
+    ])
+}
+
+fn apply_survey_agency_filters(
+    query: db::Builder,
+    agency_id: Option<Uuid>,
+    department_id: Option<Uuid>,
+    start_ts: Option<Timestamp>,
+    end_ts: Option<Timestamp>,
+) -> db::Builder {
+    query
+        .when_some(agency_id, |q, id| q.filter(col("vs.agency_id").eq(id)))
+        .when_some(department_id, |q, id| q.filter(col("vs.department_id").eq(id)))
+        .when_some(start_ts, |q, ts| q.filter(col("vs.submitted_at").ge(ts)))
+        .when_some(end_ts, |q, ts| q.filter(col("vs.submitted_at").lt(ts)))
+}
+
+pub async fn build_agency_ikm_report(
+    agency: &Agency,
+    filters: &AgencyReportFilters,
+) -> laravel::Result<AgencyIkmReport> {
+    let timezone = resolve_timezone(&agency.operating_hours_json);
+    let (start_ts, end_ts) = validate_and_resolve_range(filters.from, filters.to, &timezone)?;
+
+    let sums_row: IkmSumsRow = select_ikm_sums(apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        Some(agency.id),
+        filters.department_id,
+        start_ts,
+        end_ts,
+    ))
+    .first()
+    .await?
+    .unwrap_or_default();
+
+    let eligible_visit_count: i64 = db::table("visits as v")
+        .filter(col("v.agency_id").eq(agency.id))
+        .filter(db::raw!("v.status in ('checked_out', 'auto_closed_unreported')"))
+        .when_some(filters.department_id, |q, dept_id| {
+            q.filter(col("v.department_id").eq(dept_id))
+        })
+        .when_some(start_ts, |q, ts| {
+            q.filter(db::raw!(
+                "coalesce(v.checked_out_at, v.updated_at, v.created_at) >= {ts}"
+            ))
+        })
+        .when_some(end_ts, |q, ts| {
+            q.filter(db::raw!(
+                "coalesce(v.checked_out_at, v.updated_at, v.created_at) < {ts}"
+            ))
+        })
+        .select([db::raw!("count(*)::bigint").alias("eligible_count")])
+        .first::<EligibleCountRow>()
+        .await?
+        .map_or(0, |r| r.eligible_count);
+
+    let dept_rows: Vec<IkmGroupSumsRow> = apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        Some(agency.id),
+        filters.department_id,
+        start_ts,
+        end_ts,
+    )
+    .join("departments as d", col("d.id").eq(col("vs.department_id")))
+    .select([
+        col("vs.department_id").alias("group_id"),
+        col("d.name").alias("group_name"),
+        col("d.code").alias("group_code"),
+        db::raw!("count(*)::bigint").alias("respondent_count"),
+        db::raw!("coalesce(sum(vs.u1_persyaratan), 0)::bigint").alias("s1"),
+        db::raw!("coalesce(sum(vs.u2_prosedur), 0)::bigint").alias("s2"),
+        db::raw!("coalesce(sum(vs.u3_waktu), 0)::bigint").alias("s3"),
+        db::raw!("coalesce(sum(vs.u4_biaya), 0)::bigint").alias("s4"),
+        db::raw!("coalesce(sum(vs.u5_produk), 0)::bigint").alias("s5"),
+        db::raw!("coalesce(sum(vs.u6_kompetensi), 0)::bigint").alias("s6"),
+        db::raw!("coalesce(sum(vs.u7_perilaku), 0)::bigint").alias("s7"),
+        db::raw!("coalesce(sum(vs.u8_pengaduan), 0)::bigint").alias("s8"),
+        db::raw!("coalesce(sum(vs.u9_sarana), 0)::bigint").alias("s9"),
+    ])
+    .group_by(["vs.department_id", "d.name", "d.code"])
+    .order_by(db::raw!("count(*)").desc())
+    .order_by("d.name")
+    .get()
+    .await?;
+
+    let feedbacks: Vec<IkmFeedbackRow> = apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        Some(agency.id),
+        filters.department_id,
+        start_ts,
+        end_ts,
+    )
+    .join("departments as d", col("d.id").eq(col("vs.department_id")))
+    .filter(db::raw!(
+        "vs.feedback_comment is not null and btrim(vs.feedback_comment) <> ''"
+    ))
+    .select([
+        col("d.name").alias("department_name"),
+        col("vs.ikm_value").alias("ikm_value"),
+        col("vs.service_grade").alias("service_grade"),
+        col("vs.feedback_comment").alias("feedback_comment"),
+        col("vs.submitted_channel").alias("submitted_channel"),
+        col("vs.submitted_at").alias("submitted_at"),
+    ])
+    .order_by(col("vs.submitted_at").desc())
+    .limit(20)
+    .get()
+    .await?;
+
+    let agg = aggregate_ikm_from_sums(sums_row.respondent_count, sums_row.sums_array());
+    let by_department = dept_rows
+        .into_iter()
+        .map(|r| {
+            let sub = aggregate_ikm_from_sums(
+                r.respondent_count,
+                [r.s1, r.s2, r.s3, r.s4, r.s5, r.s6, r.s7, r.s8, r.s9],
+            );
+            DepartmentIkmItem {
+                department_id: r.group_id,
+                department_name: r.group_name,
+                department_code: r.group_code,
+                respondent_count: sub.respondent_count,
+                ikm_value: sub.ikm_value,
+                service_grade: sub.service_grade,
+                service_label: sub.service_label,
+            }
+        })
+        .collect();
+
+    Ok(AgencyIkmReport {
+        agency: ReportAgencyHeader {
+            id: agency.id,
+            slug: agency.slug.clone(),
+            name: agency.name.clone(),
+            short_name: agency.short_name.clone(),
+        },
+        period: ReportPeriod {
+            from: filters.from,
+            to: filters.to,
+            timezone,
+        },
+        respondent_count: agg.respondent_count,
+        eligible_visit_count,
+        response_rate_percent: round_percent(agg.respondent_count, eligible_visit_count),
+        nrr_weighted: agg.nrr_weighted,
+        ikm_value: agg.ikm_value,
+        service_grade: agg.service_grade,
+        service_label: agg.service_label,
+        elements: agg.elements,
+        by_department,
+        recent_feedbacks: feedbacks
+            .into_iter()
+            .map(|f| IkmFeedbackItem {
+                department_name: f.department_name,
+                ikm_value: f.ikm_value,
+                service_grade: f.service_grade,
+                feedback_comment: f.feedback_comment,
+                submitted_channel: f.submitted_channel,
+                submitted_at: f.submitted_at,
+            })
+            .collect(),
+    })
+}
+
+pub async fn build_parent_ikm_report(filters: &ParentReportFilters) -> laravel::Result<ParentIkmReport> {
+    let timezone = "Asia/Jakarta".to_owned();
+    let (start_ts, end_ts) = validate_and_resolve_range(filters.from, filters.to, &timezone)?;
+
+    let agencies: Vec<AgencyMetaRow> = db::table("agencies")
+        .select(["id", "slug", "name", "short_name", "is_active"])
+        .when_some(filters.agency_id, |q, id| q.filter(col("id").eq(id)))
+        .order_by("name")
+        .get()
+        .await?;
+
+    let sums_row: IkmSumsRow = select_ikm_sums(apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        filters.agency_id,
+        None,
+        start_ts,
+        end_ts,
+    ))
+    .first()
+    .await?
+    .unwrap_or_default();
+
+    let eligible_rows: Vec<AgencyEligibleCountRow> = db::table("visits as v")
+        .when_some(filters.agency_id, |q, id| q.filter(col("v.agency_id").eq(id)))
+        .filter(db::raw!("v.status in ('checked_out', 'auto_closed_unreported')"))
+        .when_some(start_ts, |q, ts| {
+            q.filter(db::raw!(
+                "coalesce(v.checked_out_at, v.updated_at, v.created_at) >= {ts}"
+            ))
+        })
+        .when_some(end_ts, |q, ts| {
+            q.filter(db::raw!(
+                "coalesce(v.checked_out_at, v.updated_at, v.created_at) < {ts}"
+            ))
+        })
+        .select([
+            col("v.agency_id").alias("agency_id"),
+            db::raw!("count(*)::bigint").alias("eligible_count"),
+        ])
+        .group_by(["v.agency_id"])
+        .get()
+        .await?;
+
+    let eligible_map: BTreeMap<Uuid, i64> = eligible_rows
+        .into_iter()
+        .map(|r| (r.agency_id, r.eligible_count))
+        .collect();
+    let total_eligible: i64 = eligible_map.values().sum();
+
+    let per_agency_rows: Vec<IkmGroupSumsRow> = apply_survey_agency_filters(
+        db::table("visit_surveys as vs"),
+        filters.agency_id,
+        None,
+        start_ts,
+        end_ts,
+    )
+    .join("agencies as a", col("a.id").eq(col("vs.agency_id")))
+    .select([
+        col("vs.agency_id").alias("group_id"),
+        col("a.name").alias("group_name"),
+        col("a.short_name").alias("group_code"),
+        db::raw!("count(*)::bigint").alias("respondent_count"),
+        db::raw!("coalesce(sum(vs.u1_persyaratan), 0)::bigint").alias("s1"),
+        db::raw!("coalesce(sum(vs.u2_prosedur), 0)::bigint").alias("s2"),
+        db::raw!("coalesce(sum(vs.u3_waktu), 0)::bigint").alias("s3"),
+        db::raw!("coalesce(sum(vs.u4_biaya), 0)::bigint").alias("s4"),
+        db::raw!("coalesce(sum(vs.u5_produk), 0)::bigint").alias("s5"),
+        db::raw!("coalesce(sum(vs.u6_kompetensi), 0)::bigint").alias("s6"),
+        db::raw!("coalesce(sum(vs.u7_perilaku), 0)::bigint").alias("s7"),
+        db::raw!("coalesce(sum(vs.u8_pengaduan), 0)::bigint").alias("s8"),
+        db::raw!("coalesce(sum(vs.u9_sarana), 0)::bigint").alias("s9"),
+    ])
+    .group_by(["vs.agency_id", "a.name", "a.short_name"])
+    .get()
+    .await?;
+
+    let mut per_agency_map: BTreeMap<Uuid, IkmGroupSumsRow> =
+        per_agency_rows.into_iter().map(|r| (r.group_id, r)).collect();
+
+    let mut by_agency: Vec<AgencyIkmOverviewItem> = agencies
+        .into_iter()
+        .map(|ag| {
+            let eligible = eligible_map.get(&ag.id).copied().unwrap_or(0);
+            if let Some(row) = per_agency_map.remove(&ag.id) {
+                let sub = aggregate_ikm_from_sums(
+                    row.respondent_count,
+                    [row.s1, row.s2, row.s3, row.s4, row.s5, row.s6, row.s7, row.s8, row.s9],
+                );
+                AgencyIkmOverviewItem {
+                    agency_id: ag.id,
+                    slug: ag.slug,
+                    name: ag.name,
+                    short_name: ag.short_name,
+                    respondent_count: sub.respondent_count,
+                    eligible_visit_count: eligible,
+                    response_rate_percent: round_percent(sub.respondent_count, eligible),
+                    ikm_value: sub.ikm_value,
+                    service_grade: sub.service_grade,
+                    service_label: sub.service_label,
+                }
+            } else {
+                AgencyIkmOverviewItem {
+                    agency_id: ag.id,
+                    slug: ag.slug,
+                    name: ag.name,
+                    short_name: ag.short_name,
+                    respondent_count: 0,
+                    eligible_visit_count: eligible,
+                    response_rate_percent: 0.0,
+                    ikm_value: 0.0,
+                    service_grade: None,
+                    service_label: "Belum Ada Responden".to_owned(),
+                }
+            }
+        })
+        .collect();
+
+    by_agency.sort_by(|a, b| {
+        b.ikm_value
+            .partial_cmp(&a.ikm_value)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.respondent_count.cmp(&a.respondent_count))
+            .then_with(|| a.name.cmp(&b.name))
+    });
+
+    let agg = aggregate_ikm_from_sums(sums_row.respondent_count, sums_row.sums_array());
+
+    Ok(ParentIkmReport {
+        period: ReportPeriod {
+            from: filters.from,
+            to: filters.to,
+            timezone,
+        },
+        respondent_count: agg.respondent_count,
+        eligible_visit_count: total_eligible,
+        response_rate_percent: round_percent(agg.respondent_count, total_eligible),
+        nrr_weighted: agg.nrr_weighted,
+        ikm_value: agg.ikm_value,
+        service_grade: agg.service_grade,
+        service_label: agg.service_label,
+        elements: agg.elements,
+        by_agency,
+    })
 }

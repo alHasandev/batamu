@@ -2,6 +2,7 @@ import { openUrl, UrlScheme } from "nsh";
 
 import type {
   AgencyHostOption,
+  AgencyIkmReport,
   AgencyReportSummary,
   AgencyRescheduleResponse,
   AgencySettingsView,
@@ -23,11 +24,13 @@ import type {
   ParentAgencyDetailResponse,
   ParentAgencyAdminView,
   ParentAgencyView,
+  ParentIkmReport,
   ParentReportOverview,
   PublicAgencyDetailResponse,
   PublicAgencySummary,
   PublicVisitCreatedResponse,
   PublicVisitDetailResponse,
+  SubmitVisitSurveyInput,
   UnmaskPiiResponse,
   UserRole,
   VisitKind,
@@ -448,6 +451,20 @@ export async function cancelPublicVisit(
     {
       method: "POST",
       body: { token, reason: reason || null },
+    },
+  );
+}
+
+export async function submitPublicVisitSurvey(
+  code: string,
+  token: string,
+  payload: SubmitVisitSurveyInput,
+): Promise<PublicVisitDetailResponse> {
+  return apiRequest<PublicVisitDetailResponse>(
+    `/public/visits/${encodeURIComponent(code)}/survey`,
+    {
+      method: "POST",
+      body: { token, ...payload },
     },
   );
 }
@@ -977,6 +994,18 @@ export async function getAgencyReportSummary(
   );
 }
 
+export async function getAgencyIkmReport(
+  filters?: Pick<AgencyReportFilters, "from" | "to" | "department_id">,
+): Promise<AgencyIkmReport> {
+  return apiRequest<AgencyIkmReport>(
+    `/agency/reports/ikm${buildQuery({
+      from: filters?.from,
+      to: filters?.to,
+      department_id: filters?.department_id,
+    })}`,
+  );
+}
+
 export function agencyReportExportUrl(
   format: "csv" | "xlsx" | "pdf",
   filters?: AgencyReportFilters,
@@ -1020,6 +1049,20 @@ export async function getParentReportOverview(filters?: {
 }): Promise<ParentReportOverview> {
   return apiRequest<ParentReportOverview>(
     `/parent/reports/overview${buildQuery({
+      from: filters?.from,
+      to: filters?.to,
+      agency_id: filters?.agency_id,
+    })}`,
+  );
+}
+
+export async function getParentIkmReport(filters?: {
+  from?: string | null;
+  to?: string | null;
+  agency_id?: string | null;
+}): Promise<ParentIkmReport> {
+  return apiRequest<ParentIkmReport>(
+    `/parent/reports/ikm${buildQuery({
       from: filters?.from,
       to: filters?.to,
       agency_id: filters?.agency_id,

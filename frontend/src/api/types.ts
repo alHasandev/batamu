@@ -165,6 +165,42 @@ export interface PublicVisitCreatedResponse {
   warnings: ScheduleWarning[];
 }
 
+export type SurveyChannel = "web_tracking" | "kiosk";
+
+export interface PublicVisitSurveyView {
+  id: string;
+  u1_persyaratan: number;
+  u2_prosedur: number;
+  u3_waktu: number;
+  u4_biaya: number;
+  u5_produk: number;
+  u6_kompetensi: number;
+  u7_perilaku: number;
+  u8_pengaduan: number;
+  u9_sarana: number;
+  nrr_score: number;
+  ikm_value: number;
+  service_grade: string;
+  service_label: string;
+  feedback_comment: string | null;
+  submitted_channel: SurveyChannel;
+  submitted_at: string;
+}
+
+export interface SubmitVisitSurveyInput {
+  u1_persyaratan: number;
+  u2_prosedur: number;
+  u3_waktu: number;
+  u4_biaya: number;
+  u5_produk: number;
+  u6_kompetensi: number;
+  u7_perilaku: number;
+  u8_pengaduan: number;
+  u9_sarana: number;
+  feedback_comment?: string | null;
+  submitted_channel?: SurveyChannel;
+}
+
 export interface PublicVisitDetailResponse {
   data: PublicVisitView;
   agency: PublicAgencySummary;
@@ -176,6 +212,8 @@ export interface PublicVisitDetailResponse {
   can_confirm_reschedule: boolean;
   can_cancel: boolean;
   has_qr_pass: boolean;
+  survey_eligible: boolean;
+  survey: PublicVisitSurveyView | null;
 }
 
 export interface KioskSessionResponse {
@@ -377,10 +415,85 @@ export interface DailyReportItem {
   auto_closed_unreported_count: number;
 }
 
+export interface IkmSummaryCard {
+  respondent_count: number;
+  ikm_value: number;
+  service_grade: string | null;
+  service_label: string;
+}
+
+export interface IkmElementBreakdown {
+  code: string;
+  label: string;
+  average_score: number;
+  weighted_score: number;
+}
+
+export interface DepartmentIkmItem {
+  department_id: string;
+  department_name: string;
+  department_code: string;
+  respondent_count: number;
+  ikm_value: number;
+  service_grade: string | null;
+  service_label: string;
+}
+
+export interface IkmFeedbackItem {
+  department_name: string;
+  ikm_value: number;
+  service_grade: string;
+  feedback_comment: string;
+  submitted_channel: string;
+  submitted_at: string;
+}
+
+export interface AgencyIkmReport {
+  agency: ReportAgencyHeader;
+  period: ReportPeriod;
+  respondent_count: number;
+  eligible_visit_count: number;
+  response_rate_percent: number;
+  nrr_weighted: number;
+  ikm_value: number;
+  service_grade: string | null;
+  service_label: string;
+  elements: IkmElementBreakdown[];
+  by_department: DepartmentIkmItem[];
+  recent_feedbacks: IkmFeedbackItem[];
+}
+
+export interface AgencyIkmOverviewItem {
+  agency_id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+  respondent_count: number;
+  eligible_visit_count: number;
+  response_rate_percent: number;
+  ikm_value: number;
+  service_grade: string | null;
+  service_label: string;
+}
+
+export interface ParentIkmReport {
+  period: ReportPeriod;
+  respondent_count: number;
+  eligible_visit_count: number;
+  response_rate_percent: number;
+  nrr_weighted: number;
+  ikm_value: number;
+  service_grade: string | null;
+  service_label: string;
+  elements: IkmElementBreakdown[];
+  by_agency: AgencyIkmOverviewItem[];
+}
+
 export interface AgencyReportSummary {
   agency: ReportAgencyHeader;
   period: ReportPeriod;
   totals: AgencyReportTotals;
+  ikm_summary: IkmSummaryCard;
   by_status: StatusCounts;
   by_department: DepartmentReportItem[];
   by_location: LocationReportItem[];
@@ -423,6 +536,7 @@ export interface AgencyOverviewItem {
 export interface ParentReportOverview {
   period: ReportPeriod;
   totals: ParentOverviewTotals;
+  ikm_summary: IkmSummaryCard;
   by_status: StatusCounts;
   by_agency: AgencyOverviewItem[];
   daily_series: DailyReportItem[];
