@@ -1,0 +1,18 @@
+use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
+    tx.query(include_str!("0001_initial_schema.sql"))
+        .unprepared()
+        .await?;
+
+    tx.schema()
+        .create("sessions", |table| {
+            table.string("id").primary();
+            table.uuid("user_id").nullable().index();
+            table.string("ip_address").length(45).nullable();
+            table.text("user_agent").nullable();
+            table.long_text("payload");
+            table.timestamp("last_activity").index();
+        })
+        .await
+}

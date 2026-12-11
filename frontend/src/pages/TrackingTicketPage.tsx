@@ -1,0 +1,472 @@
+import { effect, Image, signal, Text, untracked, View, type JSX } from "nsh";
+
+import {
+  ApiError,
+  cancelPublicVisit,
+  confirmPublicVisitReschedule,
+  getPublicVisitDetail,
+  openExternalUrl,
+  publicPrintablePassUrl,
+  publicQrImageUrl,
+} from "../api/client";
+import type { PublicVisitDetailResponse } from "../api/types";
+import {
+  AlertBanner,
+  AppButton,
+  AppInput,
+  Badge,
+  Card,
+  EmptyState,
+  ModalDialog,
+  SectionHeader,
+  VisitStatusBadge,
+} from "../components/ui";
+import { id } from "../i18n/id";
+import { formatDateTimeId, formatTimeRangeId } from "../platform/format";
+import { parseQrVisitInput } from "../platform/scanner";
+import { navigateTo } from "../router";
+
+export function TrackingTicketPage(props: {
+  initialCode: string;
+  initialToken: string;
+}): JSX.Element {
+  const codeInput = signal(props.initialCode);
+  const tokenInput = signal(props.initialToken);
+  const detail = signal<PublicVisitDetailResponse | null>(null);
+  const loading = signal(false);
+  const error = signal<string | null>(null);
+  const actionBusy = signal(false);
+  const feedback = signal<string | null>(null);
+
+  const cancelModalOpen = signal(false);
+  const cancelReason = signal("");
+
+  async function loadVisit(code: string, token: string): Promise<void> {
+    const cleanCode = code.trim().toUpperCase();
+    const cleanToken = token.trim();
+    if (!cleanCode || !cleanToken) return;
+    loading.set(true);
+    error.set(null);
+    feedback.set(null);
+    try {
+      const res = await getPublicVisitDetail(cleanCode, cleanToken);
+      detail.set(res);
+      codeInput.set(cleanCode);
+      tokenInput.set(cleanToken);
+    } catch (err) {
+      detail.set(null);
+      error.set(
+        err instanceof ApiError
+          ? err.firstError()
+          : "Tiket Kunjungan tidak ditemukan atau token tidak valid.",
+      );
+    } finally {
+      loading.set(false);
+    }
+  }
+
+  effect(() => {
+    const code = props.initialCode;
+    const token = props.initialToken;
+    untracked(() => {
+      codeInput.set(code);
+      tokenInput.set(token);
+      if (code && token) {
+        void loadVisit(code, token);
+      }
+    });
+  });
+
+  async function handleConfirmReschedule(): Promise<void> {
+    const cur = detail();
+    if (!cur) return;
+    actionBusy.set(true);
+    error.set(null);
+    try {
+      const updated = await confirmPublicVisitReschedule(
+        cur.data.visit_code,
+        tokenInput(),
+      );
+      detail.set(updated);
+      feedback.set(
+        "Jadwal baru berhasil disetujui. Tiket Kunjungan QR kini aktif.",
+      );
+    } catch (err) {
+      error.set(
+        err instanceof ApiError
+          ? err.firstError()
+          : "Gagal mengonfirmasi jadwal baru.",
+      );
+    } finally {
+      actionBusy.set(false);
+    }
+  }
+
+  async function handleConfirmCancel(): Promise<void> {
+    const cur = detail();
+    if (!cur) return;
+    actionBusy.set(true);
+    error.set(null);
+    try {
+      const updated = await cancelPublicVisit(
+        cur.data.visit_code,
+        tokenInput(),
+        cancelReason().trim() || null,
+      );
+      detail.set(updated);
+      cancelModalOpen.set(false);
+      cancelReason.set("");
+      feedback.set("Kunjungan berhasil dibatalkan.");
+    } catch (err) {
+      error.set(
+        err instanceof ApiError
+          ? err.firstError()
+          : "Gagal membatalkan kunjungan.",
+      );
+    } finally {
+      actionBusy.set(false);
+    }
+  }
+
+  return (
+    <View class="gap-5">
+      <View class="flex-row items-center justify-between gap-2">
+        <AppButton
+          label={id.common.backToHome}
+          variant="secondary"
+          size="sm"
+          onPress={() => navigateTo({ name: "home" })}
+        />
+      </View>
+
+      {/* Lookup Form */}
+      <Card>
+        <SectionHeader
+          title={id.tracking.pageTitle}
+          subtitle={id.tracking.lookupHeading}
+        />
+        <View class="flex-row flex-wrap items-end gap-3">
+          <AppInput
+            testID="track-code-input"
+            label="Kode Kunjungan / Tautan"
+            value={codeInput()}
+            placeholder="VST-20261214-000001"
+            onChange={(val) => {
+              const parsed = parseQrVisitInput(val);
+              codeInput.set(parsed.visitCode || val);
+              if (parsed.trackingToken) {
+                tokenInput.set(parsed.trackingToken);
+              }
+            }}
+            class="flex-1 min-w-[220px]"
+          />
+          <AppInput
+            testID="track-token-input"
+            label="Token Pelacakan"
+            value={tokenInput()}
+            placeholder="Token rahasia"
+            onChange={(val) => tokenInput.set(val)}
+            class="flex-1 min-w-[220px]"
+          />
+          <AppButton
+            testID="track-lookup-btn"
+            label={id.publicPortal.trackSubmit}
+            onPress={() => {
+              navigateTo(
+                { name: "track", code: codeInput(), token: tokenInput() },
+                "replace",
+              );
+              void loadVisit(codeInput(), tokenInput());
+            }}
+          />
+        </View>
+      </Card>
+
+      <If when={Boolean(error())}>
+        <AlertBanner tone="danger" message={error() ?? ""} />
+      </If>
+
+      <If when={Boolean(feedback())}>
+        <AlertBanner tone="success" message={feedback() ?? ""} />
+      </If>
+
+      <If when={loading()}>
+        <Card>
+          <Text class="text-sm text-slate-600">{id.common.loading}</Text>
+        </Card>
+      </If>
+
+      <If when={!loading() && !detail() && !error()}>
+        <EmptyState
+          title="Silakan Masukkan Kode Kunjungan & Token Pelacakan"
+          description="Tautan pelacakan unik diberikan setelah Anda mengirim formulir permohonan kunjungan."
+        />
+      </If>
+
+      <If when={Boolean(detail())}>
+        <Card>
+          <View class="flex-row flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
+            <View class="gap-1">
+              <Text class="text-xs font-bold uppercase text-sky-800">
+                {detail()?.agency.name}
+              </Text>
+              <Text class="text-2xl font-bold text-slate-900">
+                {detail()?.data.visit_code}
+              </Text>
+              <Text class="text-sm text-slate-600">
+                {detail()?.data.visitor_name}
+                {detail()?.data.visitor_origin
+                  ? ` · ${detail()?.data.visitor_origin}`
+                  : ""}
+              </Text>
+            </View>
+            <View class="items-end gap-2">
+              <VisitStatusBadge status={detail()?.data.status ?? "submitted"} />
+              <Badge
+                label={
+                  id.partyTypes[detail()?.data.party_type ?? "individual"] ??
+                  "Individu"
+                }
+                tone="neutral"
+              />
+            </View>
+          </View>
+
+          {/* Reschedule Confirmation Callout */}
+          <If when={Boolean(detail()?.can_confirm_reschedule)}>
+            <View class="rounded-xl border border-amber-300 bg-amber-50 p-4 gap-3">
+              <Text class="text-sm font-bold text-amber-950">
+                OPD Mengusulkan Perubahan Jadwal Kunjungan
+              </Text>
+              <Text class="text-xs text-amber-900">
+                Jadwal baru yang diusulkan:{" "}
+                {formatTimeRangeId(
+                  detail()?.data.scheduled_start_at,
+                  detail()?.data.scheduled_end_at,
+                )}
+              </Text>
+              <AppButton
+                testID="track-confirm-reschedule-btn"
+                label={id.tracking.confirmRescheduleBtn}
+                variant="success"
+                busy={actionBusy()}
+                onPress={() => void handleConfirmReschedule()}
+              />
+            </View>
+          </If>
+
+          {/* Visit Metadata + QR Pass */}
+          <View class="flex-row flex-wrap gap-5">
+            <View class="flex-1 min-w-[280px] gap-3">
+              <InfoRow
+                label={id.glossary.department}
+                value={
+                  detail()?.department
+                    ? `${detail()?.department?.code} — ${detail()?.department?.name}`
+                    : "-"
+                }
+              />
+              <InfoRow
+                label={id.glossary.location}
+                value={detail()?.location?.name ?? "Menunggu penetapan"}
+              />
+              <InfoRow
+                label={id.glossary.host}
+                value={detail()?.host?.full_name ?? "Belum ditentukan"}
+              />
+              <InfoRow
+                label="Jadwal Kunjungan"
+                value={formatTimeRangeId(
+                  detail()?.data.scheduled_start_at,
+                  detail()?.data.scheduled_end_at,
+                )}
+              />
+              <InfoRow
+                label="Keperluan"
+                value={`${detail()?.data.purpose_category ?? "-"}${
+                  detail()?.data.purpose_detail
+                    ? ` — ${detail()?.data.purpose_detail}`
+                    : ""
+                }`}
+              />
+              <InfoRow
+                label="Kontak & Identitas (Tersamarkan)"
+                value={`${detail()?.data.visitor_phone_masked ?? "-"} · ${
+                  detail()?.data.id_doc_number_masked ?? "-"
+                }`}
+              />
+              <If when={Boolean(detail()?.data.visitor_badge_number)}>
+                <InfoRow
+                  label={`Nomor ${id.glossary.visitorBadge}`}
+                  value={detail()?.data.visitor_badge_number ?? "-"}
+                />
+              </If>
+            </View>
+
+            {/* QR Pass Card */}
+            <View class="w-full sm:w-[290px] rounded-xl border border-slate-300 bg-slate-50 p-4 items-center gap-3">
+              <Text class="text-sm font-bold text-slate-900">
+                {id.tracking.qrHeading}
+              </Text>
+              <If
+                when={Boolean(detail()?.has_qr_pass)}
+                else={
+                  <Text class="text-xs text-slate-600 text-center py-4">
+                    {id.tracking.qrUnavailableHint}
+                  </Text>
+                }
+              >
+                <Image
+                  src={publicQrImageUrl(
+                    detail()?.data.visit_code ?? "",
+                    tokenInput(),
+                    "svg",
+                  )}
+                  accessibilityLabel="Kode QR Tiket Kunjungan"
+                  class="w-44 h-44 bg-white p-2 rounded-lg border border-slate-200"
+                />
+                <Text class="text-xs font-mono font-bold text-slate-800">
+                  {detail()?.data.visit_code}
+                </Text>
+                <AppButton
+                  testID="track-open-pass-btn"
+                  label={id.tracking.openPrintablePass}
+                  class="w-full"
+                  onPress={() =>
+                    void openExternalUrl(
+                      publicPrintablePassUrl(
+                        detail()?.data.visit_code ?? "",
+                        tokenInput(),
+                      ),
+                    )
+                  }
+                />
+                <AppButton
+                  testID="track-download-png-btn"
+                  label={id.tracking.downloadQrPng}
+                  variant="secondary"
+                  size="sm"
+                  class="w-full"
+                  onPress={() =>
+                    void openExternalUrl(
+                      publicQrImageUrl(
+                        detail()?.data.visit_code ?? "",
+                        tokenInput(),
+                        "png",
+                      ),
+                    )
+                  }
+                />
+              </If>
+            </View>
+          </View>
+
+          {/* Rombongan Members */}
+          <If when={(detail()?.members?.length ?? 0) > 0}>
+            <View class="gap-2 pt-2 border-t border-slate-200">
+              <Text class="text-sm font-bold text-slate-900">
+                {id.tracking.membersTitle} ({detail()?.members.length})
+              </Text>
+              <View class="gap-1.5">
+                <Each of={detail()?.members ?? []}>
+                  {(member) => (
+                    <View class="flex-row items-center justify-between rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
+                      <Text class="text-xs font-medium text-slate-800">
+                        {member().full_name}
+                        {member().title_or_role
+                          ? ` — ${member().title_or_role}`
+                          : ""}
+                      </Text>
+                      <Badge
+                        label={member().checked_in ? "Hadir" : "Terdaftar"}
+                        tone={member().checked_in ? "success" : "neutral"}
+                      />
+                    </View>
+                  )}
+                </Each>
+              </View>
+            </View>
+          </If>
+
+          {/* Cancel Action */}
+          <If when={Boolean(detail()?.can_cancel)}>
+            <View class="flex-row justify-end border-t border-slate-200 pt-3">
+              <AppButton
+                testID="track-cancel-open-btn"
+                label={id.tracking.cancelVisitBtn}
+                variant="danger"
+                size="sm"
+                onPress={() => cancelModalOpen.set(true)}
+              />
+            </View>
+          </If>
+        </Card>
+
+        {/* Timeline Events */}
+        <Card>
+          <SectionHeader title={id.tracking.timelineTitle} />
+          <View class="gap-2">
+            <Each of={detail()?.events ?? []}>
+              {(ev) => (
+                <View class="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 gap-1">
+                  <View class="flex-row flex-wrap items-center justify-between gap-2">
+                    <Text class="text-xs font-bold text-slate-900">
+                      {id.eventLabels[ev().event_type] ?? ev().event_type}
+                    </Text>
+                    <Text class="text-[11px] text-slate-500">
+                      {formatDateTimeId(ev().created_at)}
+                    </Text>
+                  </View>
+                  <If when={Boolean(ev().note)}>
+                    <Text class="text-xs text-slate-700">Catatan: {ev().note}</Text>
+                  </If>
+                </View>
+              )}
+            </Each>
+          </View>
+        </Card>
+      </If>
+
+      {/* Cancel Dialog */}
+      <ModalDialog
+        open={cancelModalOpen()}
+        title={id.tracking.cancelDialogTitle}
+        onClose={() => cancelModalOpen.set(false)}
+        footer={
+          <>
+            <AppButton
+              label={id.common.close}
+              variant="secondary"
+              onPress={() => cancelModalOpen.set(false)}
+            />
+            <AppButton
+              testID="track-cancel-confirm-btn"
+              label={id.tracking.confirmCancelSubmit}
+              variant="danger"
+              busy={actionBusy()}
+              onPress={() => void handleConfirmCancel()}
+            />
+          </>
+        }
+      >
+        <AppInput
+          testID="track-cancel-reason"
+          label={id.tracking.cancelReasonLabel}
+          multiline
+          value={cancelReason()}
+          placeholder="Contoh: Jadwal rapat instansi ditunda..."
+          onChange={(val) => cancelReason.set(val)}
+        />
+      </ModalDialog>
+    </View>
+  );
+}
+
+function InfoRow(props: { label: string; value: string }): JSX.Element {
+  return (
+    <View class="border-b border-slate-100 pb-2 gap-0.5">
+      <Text class="text-[11px] font-semibold text-slate-500">{props.label}</Text>
+      <Text class="text-sm font-medium text-slate-900">{props.value}</Text>
+    </View>
+  );
+}

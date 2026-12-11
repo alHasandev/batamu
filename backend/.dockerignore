@@ -1,0 +1,7 @@
+target/
+.env
+.env.*
+!.env.example
+.git/
+storage/logs/*.log
+storage/app/private/*

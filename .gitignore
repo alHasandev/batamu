@@ -1,0 +1,39 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# Rust / Laravel Rust backend
+backend/target/
+backend/.cargo/config.local.toml
+backend/**/*.rs.bk
+backend/storage/logs/*.log
+backend/storage/app/private/
+
+# NSH / Node frontend
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+frontend/.nsh/
+
+# Native build artifacts
+*.dmg
+*.apk
+*.aab
+*.exe
+*.msi
+*.AppImage
+*.deb
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Docker local volumes / scratch
+tmp/
+*.log

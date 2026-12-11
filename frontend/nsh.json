@@ -1,0 +1,47 @@
+{
+  "name": "Portal Tamu Digital",
+  "id": "go.id.portaltamudigital",
+  "version": "0.1.0",
+  "build": 1,
+  "appearance": "light",
+  "theme": {
+    "cssVars": {
+      "theme": {
+        "radius": "0.5rem"
+      },
+      "light": {
+        "background": "#f4f6f9",
+        "foreground": "#0f172a",
+        "card": "#ffffff",
+        "card-foreground": "#0f172a",
+        "popover": "#ffffff",
+        "popover-foreground": "#0f172a",
+        "primary": "#0f2d52",
+        "primary-foreground": "#ffffff",
+        "secondary": "#e8edf4",
+        "secondary-foreground": "#1e293b",
+        "muted": "#eef2f6",
+        "muted-foreground": "#475569",
+        "accent": "#e2ecf7",
+        "accent-foreground": "#0f2d52",
+        "destructive": "#b91c1c",
+        "border": "#cbd5e1",
+        "input": "#cbd5e1",
+        "ring": "#1d4ed8",
+        "chart-1": "#0f2d52",
+        "chart-2": "#047857",
+        "chart-3": "#b45309",
+        "chart-4": "#0284c7",
+        "chart-5": "#64748b",
+        "sidebar": "#0b223f",
+        "sidebar-foreground": "#f8fafc",
+        "sidebar-primary": "#1e40af",
+        "sidebar-primary-foreground": "#ffffff",
+        "sidebar-accent": "#16355c",
+        "sidebar-accent-foreground": "#f8fafc",
+        "sidebar-border": "#1e3a5f",
+        "sidebar-ring": "#60a5fa"
+      }
+    }
+  }
+}

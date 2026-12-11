@@ -1,0 +1,478 @@
+export type UserRole =
+  | "super_admin"
+  | "agency_admin"
+  | "approver_host"
+  | "receptionist"
+  | "executive";
+
+export type VisitKind = "scheduled" | "walk_in";
+export type PartyType = "individual" | "group";
+export type VisitStatus =
+  | "submitted"
+  | "approved"
+  | "rejected"
+  | "rescheduled"
+  | "checked_in"
+  | "checked_out"
+  | "auto_closed_unreported"
+  | "cancelled"
+  | "expired";
+
+export type IdDocType = "ktp" | "sim" | "paspor" | "kartu_pegawai" | "lainnya";
+
+export interface HealthResponse {
+  status: string;
+  service: string;
+  version: string;
+}
+
+export interface AuthAgencyInfo {
+  id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+}
+
+export interface AuthUserView {
+  id: string;
+  agency_id: string | null;
+  department_id: string | null;
+  role: UserRole;
+  nip: string | null;
+  email: string;
+  full_name: string;
+  job_title: string | null;
+  is_active: boolean;
+  agency: AuthAgencyInfo | null;
+}
+
+export interface OperatingDayHours {
+  open: string;
+  close: string;
+}
+
+export interface OperatingHoursJson {
+  timezone?: string;
+  days?: Record<string, OperatingDayHours>;
+}
+
+export interface LetterheadJson {
+  header_line_1?: string;
+  header_line_2?: string;
+  address?: string;
+}
+
+export interface PublicAgencySummary {
+  id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+  logo_object_key: string | null;
+  operating_hours_json: OperatingHoursJson;
+  require_letter_for_group: boolean;
+  use_visitor_badge: boolean;
+}
+
+export interface PublicDepartmentItem {
+  id: string;
+  parent_id: string | null;
+  name: string;
+  code: string;
+}
+
+export interface PublicLocationItem {
+  id: string;
+  name: string;
+  address: string | null;
+}
+
+export interface PublicHostItem {
+  id: string;
+  department_id: string | null;
+  full_name: string;
+  job_title: string | null;
+}
+
+export interface PublicAgencyDetailResponse {
+  agency: PublicAgencySummary;
+  departments: PublicDepartmentItem[];
+  locations: PublicLocationItem[];
+  hosts: PublicHostItem[];
+}
+
+export interface VisitMemberInput {
+  full_name: string;
+  title_or_role?: string;
+}
+
+export interface ScheduleWarning {
+  code: string;
+  message: string;
+  metadata?: unknown;
+}
+
+export interface PublicVisitMemberView {
+  id: string;
+  full_name: string;
+  title_or_role: string | null;
+  checked_in: boolean;
+}
+
+export interface PublicVisitEventView {
+  id: string;
+  event_type: string;
+  note: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface PublicVisitView {
+  id: string;
+  agency_id: string;
+  department_id: string;
+  location_id: string | null;
+  host_user_id: string | null;
+  visit_code: string;
+  visit_kind: VisitKind;
+  party_type: PartyType;
+  status: VisitStatus;
+  visitor_name: string;
+  visitor_origin: string | null;
+  visitor_phone_masked: string | null;
+  visitor_email: string | null;
+  id_doc_type: IdDocType | null;
+  id_doc_number_masked: string | null;
+  has_photo: boolean;
+  has_letter: boolean;
+  planned_guest_count: number;
+  actual_guest_count: number | null;
+  purpose_category: string;
+  purpose_detail: string | null;
+  scheduled_start_at: string | null;
+  scheduled_end_at: string | null;
+  visitor_badge_number: string | null;
+  checked_in_at: string | null;
+  checked_out_at: string | null;
+  created_at: string;
+}
+
+export interface PublicVisitCreatedResponse {
+  visit: PublicVisitView;
+  visit_code: string;
+  tracking_token: string;
+  tracking_url: string;
+  members: PublicVisitMemberView[];
+  warnings: ScheduleWarning[];
+}
+
+export interface PublicVisitDetailResponse {
+  data: PublicVisitView;
+  agency: PublicAgencySummary;
+  department: PublicDepartmentItem | null;
+  location: PublicLocationItem | null;
+  host: PublicHostItem | null;
+  members: PublicVisitMemberView[];
+  events: PublicVisitEventView[];
+  can_confirm_reschedule: boolean;
+  can_cancel: boolean;
+  has_qr_pass: boolean;
+}
+
+export interface KioskSessionResponse {
+  agency: PublicAgencySummary;
+  location: PublicLocationItem;
+  departments: PublicDepartmentItem[];
+  hosts: PublicHostItem[];
+}
+
+export interface KioskWalkInResponse {
+  visit: PublicVisitView;
+  visit_code: string;
+  members: PublicVisitMemberView[];
+}
+
+export interface KioskScanResponse {
+  action: "checked_in" | "checked_out";
+  visit: PublicVisitView;
+  members: PublicVisitMemberView[];
+}
+
+export interface AgencyVisitView extends PublicVisitView {
+  anonymized_at: string | null;
+}
+
+export interface AgencyVisitMemberView extends PublicVisitMemberView {
+  anonymized_at: string | null;
+}
+
+export interface AgencyVisitEventView extends PublicVisitEventView {
+  actor_user_id: string | null;
+}
+
+export interface AgencyVisitDetailResponse {
+  data: AgencyVisitView;
+  members: AgencyVisitMemberView[];
+  events: AgencyVisitEventView[];
+}
+
+export interface AgencyRescheduleResponse extends AgencyVisitDetailResponse {
+  warnings: ScheduleWarning[];
+}
+
+export interface UnmaskPiiResponse {
+  visit_id: string;
+  visit_code: string;
+  visitor_phone: string | null;
+  id_doc_type: IdDocType | null;
+  id_doc_number: string | null;
+  audit_log_id: string;
+}
+
+export interface DepartmentView {
+  id: string;
+  agency_id: string;
+  parent_id: string | null;
+  name: string;
+  code: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LocationView {
+  id: string;
+  agency_id: string;
+  name: string;
+  address: string | null;
+  has_kiosk_pin: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgencyUserView {
+  id: string;
+  agency_id: string | null;
+  department_id: string | null;
+  role: UserRole;
+  nip: string | null;
+  email: string;
+  full_name: string;
+  job_title: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AgencyHostOption {
+  id: string;
+  agency_id: string | null;
+  department_id: string | null;
+  role: UserRole;
+  full_name: string;
+  job_title: string | null;
+}
+
+export interface AgencySettingsView {
+  id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+  logo_object_key: string | null;
+  letterhead_json: LetterheadJson;
+  operating_hours_json: OperatingHoursJson;
+  require_letter_for_group: boolean;
+  use_visitor_badge: boolean;
+  pii_retention_days: number;
+  is_active: boolean;
+  updated_at: string;
+}
+
+export interface NotificationView {
+  id: string;
+  agency_id: string;
+  user_id: string | null;
+  channel: string;
+  template: string;
+  payload_json: Record<string, unknown>;
+  status: string;
+  read_at: string | null;
+  sent_at: string | null;
+  created_at: string;
+}
+
+export interface NotificationListResponse {
+  data: NotificationView[];
+  unread_count: number;
+}
+
+export interface StatusCounts {
+  submitted: number;
+  approved: number;
+  rejected: number;
+  rescheduled: number;
+  checked_in: number;
+  checked_out: number;
+  auto_closed_unreported: number;
+  cancelled: number;
+  expired: number;
+}
+
+export interface ReportPeriod {
+  from: string | null;
+  to: string | null;
+  timezone: string;
+}
+
+export interface ReportAgencyHeader {
+  id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+}
+
+export interface AgencyReportTotals {
+  total_visits: number;
+  total_planned_guests: number;
+  total_actual_guests: number;
+  scheduled_count: number;
+  walk_in_count: number;
+  individual_count: number;
+  group_count: number;
+  approved_or_attended_count: number;
+  rejected_count: number;
+  approval_rate_percent: number;
+  auto_closed_unreported_count: number;
+  anonymized_count: number;
+}
+
+export interface DepartmentReportItem {
+  department_id: string;
+  department_name: string;
+  department_code: string;
+  total_visits: number;
+  scheduled_count: number;
+  walk_in_count: number;
+  total_actual_guests: number;
+  auto_closed_unreported_count: number;
+}
+
+export interface LocationReportItem {
+  location_id: string | null;
+  location_name: string;
+  total_visits: number;
+}
+
+export interface PurposeReportItem {
+  purpose_category: string;
+  total_visits: number;
+}
+
+export interface DailyReportItem {
+  date: string;
+  total_visits: number;
+  scheduled_count: number;
+  walk_in_count: number;
+  checked_in_count: number;
+  auto_closed_unreported_count: number;
+}
+
+export interface AgencyReportSummary {
+  agency: ReportAgencyHeader;
+  period: ReportPeriod;
+  totals: AgencyReportTotals;
+  by_status: StatusCounts;
+  by_department: DepartmentReportItem[];
+  by_location: LocationReportItem[];
+  by_purpose_category: PurposeReportItem[];
+  daily_series: DailyReportItem[];
+}
+
+export interface ParentOverviewTotals {
+  total_agencies: number;
+  active_agencies: number;
+  total_visits: number;
+  scheduled_count: number;
+  walk_in_count: number;
+  scheduled_ratio_percent: number;
+  walk_in_ratio_percent: number;
+  individual_count: number;
+  group_count: number;
+  total_actual_guests: number;
+  auto_closed_unreported_count: number;
+  approval_rate_percent: number;
+  anonymized_count: number;
+}
+
+export interface AgencyOverviewItem {
+  agency_id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+  is_active: boolean;
+  total_visits: number;
+  scheduled_count: number;
+  walk_in_count: number;
+  auto_closed_unreported_count: number;
+  approved_or_attended_count: number;
+  rejected_count: number;
+  approval_rate_percent: number;
+  total_actual_guests: number;
+}
+
+export interface ParentReportOverview {
+  period: ReportPeriod;
+  totals: ParentOverviewTotals;
+  by_status: StatusCounts;
+  by_agency: AgencyOverviewItem[];
+  daily_series: DailyReportItem[];
+}
+
+export interface ParentAgencyView {
+  id: string;
+  slug: string;
+  name: string;
+  short_name: string;
+  logo_object_key: string | null;
+  require_letter_for_group: boolean;
+  use_visitor_badge: boolean;
+  pii_retention_days: number;
+  is_active: boolean;
+  department_count: number;
+  location_count: number;
+  admin_count: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ParentAgencyAdminView {
+  id: string;
+  agency_id: string | null;
+  nip: string | null;
+  email: string;
+  full_name: string;
+  job_title: string | null;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface ParentAgencyDetailResponse {
+  data: ParentAgencyView;
+  admins: ParentAgencyAdminView[];
+}
+
+export interface AuditLogView {
+  id: string;
+  agency_id: string | null;
+  agency_name: string | null;
+  agency_short_name: string | null;
+  actor_user_id: string | null;
+  actor_name: string | null;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  metadata_json: Record<string, unknown>;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
