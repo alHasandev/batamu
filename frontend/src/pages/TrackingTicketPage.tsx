@@ -320,6 +320,12 @@ export function TrackingTicketPage(props: {
                 label={id.glossary.location}
                 value={detail()?.location?.name ?? "Menunggu penetapan"}
               />
+              <If when={Boolean(detail()?.meeting_room)}>
+                <InfoRow
+                  label={id.glossary.meetingRoom}
+                  value={`${detail()?.meeting_room?.name ?? ""} (${detail()?.meeting_room?.code ?? ""}${detail()?.meeting_room?.floor_label ? ` · ${detail()?.meeting_room?.floor_label}` : ""})`}
+                />
+              </If>
               <InfoRow
                 label={id.glossary.host}
                 value={detail()?.host?.full_name ?? "Belum ditentukan"}

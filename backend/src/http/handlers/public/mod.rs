@@ -13,8 +13,8 @@ use serde::Serialize;
 use crate::domain::ikm::grade_and_label_for_ikm;
 use crate::domain::visit_state;
 use crate::models::{
-    Agency, Department, IdDocType, Location, PartyType, SurveyChannel, User, Visit, VisitEvent, VisitKind, VisitMember,
-    VisitStatus, VisitSurvey,
+    Agency, Department, IdDocType, Location, MeetingRoom, PartyType, SurveyChannel, User, Visit, VisitEvent, VisitKind,
+    VisitMember, VisitStatus, VisitSurvey,
 };
 use crate::services::pii;
 
@@ -77,6 +77,31 @@ impl From<Location> for PublicLocationItem {
             id: loc.id,
             name: loc.name,
             address: loc.address,
+        }
+    }
+}
+
+#[derive(Serialize)]
+pub struct PublicMeetingRoomItem {
+    pub id: Uuid,
+    pub location_id: Uuid,
+    pub name: String,
+    pub code: String,
+    pub floor_label: Option<String>,
+    pub capacity: i32,
+    pub facilities_json: serde_json::Value,
+}
+
+impl From<MeetingRoom> for PublicMeetingRoomItem {
+    fn from(room: MeetingRoom) -> Self {
+        Self {
+            id: room.id,
+            location_id: room.location_id,
+            name: room.name,
+            code: room.code,
+            floor_label: room.floor_label,
+            capacity: room.capacity,
+            facilities_json: room.facilities_json,
         }
     }
 }
@@ -146,6 +171,7 @@ pub struct PublicVisitView {
     pub agency_id: Uuid,
     pub department_id: Uuid,
     pub location_id: Option<Uuid>,
+    pub meeting_room_id: Option<Uuid>,
     pub host_user_id: Option<Uuid>,
     pub visit_code: String,
     pub visit_kind: VisitKind,
@@ -178,6 +204,7 @@ impl From<Visit> for PublicVisitView {
             agency_id: visit.agency_id,
             department_id: visit.department_id,
             location_id: visit.location_id,
+            meeting_room_id: visit.meeting_room_id,
             host_user_id: visit.host_user_id,
             visit_code: visit.visit_code,
             visit_kind: visit.visit_kind,
@@ -257,6 +284,7 @@ pub struct PublicVisitDetailResponse {
     pub agency: PublicAgencySummary,
     pub department: Option<PublicDepartmentItem>,
     pub location: Option<PublicLocationItem>,
+    pub meeting_room: Option<PublicMeetingRoomItem>,
     pub host: Option<PublicHostItem>,
     pub members: Vec<PublicVisitMemberView>,
     pub events: Vec<PublicVisitEventView>,
@@ -318,6 +346,16 @@ pub async fn build_public_visit_detail(visit: Visit) -> laravel::Result<PublicVi
         None
     };
 
+    let meeting_room = if let Some(room_id) = visit.meeting_room_id {
+        MeetingRoom::query()
+            .filter(MeetingRoom::id.eq(room_id) & MeetingRoom::agency_id.eq(visit.agency_id))
+            .first()
+            .await?
+            .map(PublicMeetingRoomItem::from)
+    } else {
+        None
+    };
+
     let host = if let Some(host_id) = visit.host_user_id {
         User::query()
             .filter(User::id.eq(host_id) & User::agency_id.eq(Some(visit.agency_id)))
@@ -368,6 +406,7 @@ pub async fn build_public_visit_detail(visit: Visit) -> laravel::Result<PublicVi
         agency: PublicAgencySummary::from(agency),
         department,
         location,
+        meeting_room,
         host,
         members,
         events,

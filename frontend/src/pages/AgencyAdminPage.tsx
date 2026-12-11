@@ -7,21 +7,26 @@ import {
   ApiError,
   createAgencyDepartment,
   createAgencyLocation,
+  createAgencyMeetingRoom,
   createAgencyUser,
   deleteAgencyDepartment,
   deleteAgencyLocation,
+  deleteAgencyMeetingRoom,
   deleteAgencyUser,
   getAgencyIkmReport,
   getAgencyReportSummary,
+  getAgencyRoomAvailability,
   getAgencySettings,
   listAgencyDepartments,
   listAgencyLocations,
+  listAgencyMeetingRooms,
   listAgencyUsers,
   listAgencyVisits,
   openExternalUrl,
   unmaskVisitPii,
   updateAgencyDepartment,
   updateAgencyLocation,
+  updateAgencyMeetingRoom,
   updateAgencySettings,
   updateAgencyUser,
   uploadAgencyLogo,
@@ -34,7 +39,9 @@ import type {
   AgencyVisitView,
   DepartmentView,
   LocationView,
+  MeetingRoomView,
   OperatingDayHours,
+  RoomAvailabilityResponse,
   UnmaskPiiResponse,
   UserRole,
 } from "../api/types";
@@ -63,6 +70,7 @@ type AdminTab =
   | "visits"
   | "departments"
   | "locations"
+  | "rooms"
   | "users"
   | "settings";
 
@@ -90,6 +98,9 @@ export function AgencyAdminPage(): JSX.Element {
   // Lookups & master data
   const departments = signal<DepartmentView[]>([]);
   const locations = signal<LocationView[]>([]);
+  const meetingRooms = signal<MeetingRoomView[]>([]);
+  const roomAvailability = signal<RoomAvailabilityResponse | null>(null);
+  const roomAvailDate = signal("");
   const users = signal<AgencyUserView[]>([]);
   const settings = signal<AgencySettingsView | null>(null);
 
@@ -134,6 +145,20 @@ export function AgencyAdminPage(): JSX.Element {
   const locActive = signal(true);
   const locBusy = signal(false);
   const locModalError = signal<string | null>(null);
+
+  // Meeting Room CRUD modal
+  const roomModalOpen = signal(false);
+  const editingRoom = signal<MeetingRoomView | null>(null);
+  const roomLocationId = signal<string | null>(null);
+  const roomName = signal("");
+  const roomCode = signal("");
+  const roomFloor = signal("");
+  const roomCapacity = signal("10");
+  const roomFacilities = signal("");
+  const roomVipOnly = signal(false);
+  const roomActive = signal(true);
+  const roomBusy = signal(false);
+  const roomModalError = signal<string | null>(null);
 
   // User CRUD modal
   const userModalOpen = signal(false);
@@ -203,13 +228,18 @@ export function AgencyAdminPage(): JSX.Element {
       await loadReports();
 
       if (isAgencyAdmin()) {
-        const [usrList, cfg, vList] = await Promise.all([
+        const [usrList, cfg, vList, roomsList, avail] = await Promise.all([
           listAgencyUsers(),
           getAgencySettings(),
           listAgencyVisits({ limit: 50 }),
+          listAgencyMeetingRooms(),
+          getAgencyRoomAvailability(),
         ]);
         users.set(usrList);
         visitsList.set(vList);
+        meetingRooms.set(roomsList);
+        roomAvailability.set(avail);
+        roomAvailDate.set(avail.date);
         applySettingsToForm(cfg);
       }
     } catch (err) {
@@ -422,6 +452,113 @@ export function AgencyAdminPage(): JSX.Element {
     }
   }
 
+  // ---- Meeting Room CRUD ----
+  async function reloadRoomsAndAvailability(): Promise<void> {
+    const [roomsList, avail] = await Promise.all([
+      listAgencyMeetingRooms(),
+      getAgencyRoomAvailability({
+        date: roomAvailDate().trim() || undefined,
+      }),
+    ]);
+    meetingRooms.set(roomsList);
+    roomAvailability.set(avail);
+  }
+
+  function openCreateRoom(): void {
+    editingRoom.set(null);
+    roomLocationId.set(locations()[0]?.id ?? null);
+    roomName.set("");
+    roomCode.set("");
+    roomFloor.set("");
+    roomCapacity.set("12");
+    roomFacilities.set("Proyektor, Audio Konferensi");
+    roomVipOnly.set(false);
+    roomActive.set(true);
+    roomModalError.set(null);
+    roomModalOpen.set(true);
+  }
+
+  function openEditRoom(r: MeetingRoomView): void {
+    editingRoom.set(r);
+    roomLocationId.set(r.location_id);
+    roomName.set(r.name);
+    roomCode.set(r.code);
+    roomFloor.set(r.floor_label ?? "");
+    roomCapacity.set(String(r.capacity));
+    roomFacilities.set(r.facilities.join(", "));
+    roomVipOnly.set(r.is_vip_only);
+    roomActive.set(r.is_active);
+    roomModalError.set(null);
+    roomModalOpen.set(true);
+  }
+
+  async function handleSaveRoom(): Promise<void> {
+    roomModalError.set(null);
+    if (!roomLocationId() || !roomName().trim() || !roomCode().trim()) {
+      roomModalError.set("Lokasi, nama Ruang Rapat, dan kode wajib diisi.");
+      return;
+    }
+    const cap = Number.parseInt(roomCapacity(), 10);
+    if (!Number.isFinite(cap) || cap < 1) {
+      roomModalError.set("Kapasitas minimal 1 orang.");
+      return;
+    }
+    const facilities = roomFacilities()
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+    roomBusy.set(true);
+    try {
+      const ed = editingRoom();
+      if (ed) {
+        await updateAgencyMeetingRoom(ed.id, {
+          location_id: roomLocationId()!,
+          name: roomName().trim(),
+          code: roomCode().trim().toUpperCase(),
+          floor_label: roomFloor().trim() || null,
+          capacity: cap,
+          facilities,
+          is_vip_only: roomVipOnly(),
+          is_active: roomActive(),
+        });
+        feedback.set(`Ruang Rapat ${roomName().trim()} berhasil diperbarui.`);
+      } else {
+        await createAgencyMeetingRoom({
+          location_id: roomLocationId()!,
+          name: roomName().trim(),
+          code: roomCode().trim().toUpperCase(),
+          floor_label: roomFloor().trim() || null,
+          capacity: cap,
+          facilities,
+          is_vip_only: roomVipOnly(),
+          is_active: roomActive(),
+        });
+        feedback.set(`Ruang Rapat ${roomName().trim()} berhasil ditambahkan.`);
+      }
+      roomModalOpen.set(false);
+      await reloadRoomsAndAvailability();
+    } catch (err) {
+      roomModalError.set(
+        err instanceof ApiError ? err.firstError() : "Gagal menyimpan Ruang Rapat.",
+      );
+    } finally {
+      roomBusy.set(false);
+    }
+  }
+
+  async function handleDeleteRoom(r: MeetingRoomView): Promise<void> {
+    error.set(null);
+    try {
+      await deleteAgencyMeetingRoom(r.id);
+      feedback.set(`Ruang Rapat ${r.name} diperbarui/dihapus.`);
+      await reloadRoomsAndAvailability();
+    } catch (err) {
+      error.set(
+        err instanceof ApiError ? err.firstError() : "Gagal menghapus Ruang Rapat.",
+      );
+    }
+  }
+
   // ---- Users CRUD ----
   function openCreateUser(): void {
     editingUser.set(null);
@@ -582,6 +719,7 @@ export function AgencyAdminPage(): JSX.Element {
       { key: "visits", label: id.admin.tabVisits, testID: "admin-tab-visits" },
       { key: "departments", label: id.admin.tabDepartments, testID: "admin-tab-depts" },
       { key: "locations", label: id.admin.tabLocations, testID: "admin-tab-locs" },
+      { key: "rooms", label: id.admin.tabRooms, testID: "admin-tab-rooms" },
       { key: "users", label: id.admin.tabUsers, testID: "admin-tab-users" },
       { key: "settings", label: id.admin.tabSettings, testID: "admin-tab-settings" },
     ];
@@ -1078,6 +1216,121 @@ export function AgencyAdminPage(): JSX.Element {
           </Card>
         </If>
 
+        {/* TAB 4B: RUANG RAPAT & KETERSEDIAAN */}
+        <If when={isAgencyAdmin() && activeTab() === "rooms"}>
+          <Card>
+            <SectionHeader
+              title={`Kelola ${id.glossary.meetingRoom}`}
+              subtitle="Atur daftar ruang rapat per Lokasi, kapasitas, fasilitas, dan ruang khusus Tamu VIP."
+              right={
+                <AppButton
+                  testID="admin-add-room-btn"
+                  label={`Tambah ${id.glossary.meetingRoom}`}
+                  size="sm"
+                  onPress={openCreateRoom}
+                />
+              }
+            />
+            <If when={meetingRooms().length === 0}>
+              <EmptyState title={`Belum ada ${id.glossary.meetingRoom} terdaftar.`} />
+            </If>
+            <View class="gap-2.5">
+              <Each of={meetingRooms()}>
+                {(r) => (
+                  <View class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex-row flex-wrap items-center justify-between gap-3">
+                    <View class="gap-1 flex-1 min-w-[230px]">
+                      <View class="flex-row flex-wrap items-center gap-2">
+                        <Text class="text-sm font-bold text-slate-900">
+                          {r().code} — {r().name}
+                        </Text>
+                        <Badge
+                          label={r().is_active ? id.common.active : id.common.inactive}
+                          tone={r().is_active ? "success" : "neutral"}
+                        />
+                        <If when={r().is_vip_only}>
+                          <Badge label="Khusus VIP" tone="warning" />
+                        </If>
+                      </View>
+                      <Text class="text-xs text-slate-600">
+                        {r().location_name ?? "Lokasi"}
+                        {r().floor_label ? ` · ${r().floor_label}` : ""} · Kapasitas {r().capacity} orang
+                      </Text>
+                      <If when={r().facilities.length > 0}>
+                        <Text class="text-[11px] text-slate-500">
+                          Fasilitas: {r().facilities.join(", ")}
+                        </Text>
+                      </If>
+                    </View>
+                    <View class="flex-row gap-2">
+                      <AppButton
+                        label={id.common.edit}
+                        variant="secondary"
+                        size="sm"
+                        onPress={() => openEditRoom(r())}
+                      />
+                      <AppButton
+                        label={id.common.delete}
+                        variant="danger"
+                        size="sm"
+                        onPress={() => void handleDeleteRoom(r())}
+                      />
+                    </View>
+                  </View>
+                )}
+              </Each>
+            </View>
+          </Card>
+
+          <Card>
+            <SectionHeader
+              title="Jadwal Pemakaian Ruang Rapat Harian"
+              right={
+                <View class="flex-row items-end gap-2">
+                  <AppInput
+                    value={roomAvailDate()}
+                    placeholder="YYYY-MM-DD"
+                    onChange={(v) => roomAvailDate.set(v)}
+                    class="w-[140px]"
+                  />
+                  <AppButton
+                    label="Cek Jadwal"
+                    size="sm"
+                    variant="secondary"
+                    onPress={() => void reloadRoomsAndAvailability()}
+                  />
+                </View>
+              }
+            />
+            <View class="gap-2.5">
+              <Each of={roomAvailability()?.data ?? []}>
+                {(item) => (
+                  <View class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 gap-1.5">
+                    <Text class="text-xs font-bold text-[#0f2d52]">
+                      {item().room.name} ({item().room.code})
+                    </Text>
+                    <If
+                      when={item().booked_slots.length > 0}
+                      else={<Text class="text-[11px] text-emerald-700">Tersedia sepanjang hari.</Text>}
+                    >
+                      <Each of={item().booked_slots}>
+                        {(slot) => (
+                          <View class="flex-row flex-wrap items-center gap-2">
+                            <Badge label={slot().visit_code} tone={slot().is_vip ? "warning" : "info"} />
+                            <Text class="text-xs text-slate-700">
+                              {formatTimeRangeId(slot().scheduled_start_at, slot().scheduled_end_at)} ·{" "}
+                              {slot().purpose_category}
+                            </Text>
+                          </View>
+                        )}
+                      </Each>
+                    </If>
+                  </View>
+                )}
+              </Each>
+            </View>
+          </Card>
+        </If>
+
         {/* TAB 5: PEGAWAI OPD CRUD */}
         <If when={isAgencyAdmin() && activeTab() === "users"}>
           <Card>
@@ -1457,6 +1710,93 @@ export function AgencyAdminPage(): JSX.Element {
             checked={locActive()}
             label="Status Aktif"
             onChange={(v) => locActive.set(v)}
+          />
+        </ModalDialog>
+
+        {/* MODAL: MEETING ROOM */}
+        <ModalDialog
+          open={roomModalOpen()}
+          title={editingRoom() ? `Ubah ${id.glossary.meetingRoom}` : `Tambah ${id.glossary.meetingRoom}`}
+          onClose={() => roomModalOpen.set(false)}
+          footer={
+            <>
+              <AppButton
+                label={id.common.cancel}
+                variant="secondary"
+                onPress={() => roomModalOpen.set(false)}
+              />
+              <AppButton
+                testID="admin-save-room-btn"
+                label={id.common.save}
+                busy={roomBusy()}
+                onPress={() => void handleSaveRoom()}
+              />
+            </>
+          }
+        >
+          <If when={Boolean(roomModalError())}>
+            <AlertBanner tone="danger" message={roomModalError() ?? ""} />
+          </If>
+          <AppSelect
+            label={id.glossary.location}
+            required
+            items={locItems()}
+            value={roomLocationId()}
+            onChange={(v) => roomLocationId.set(v)}
+          />
+          <View class="flex-row flex-wrap gap-3">
+            <AppInput
+              testID="admin-room-code-input"
+              label="Kode Ruangan"
+              required
+              value={roomCode()}
+              placeholder="Contoh: RR-APTIKA-01"
+              onChange={(v) => roomCode.set(v)}
+              class="flex-1 min-w-[140px]"
+            />
+            <AppInput
+              testID="admin-room-name-input"
+              label="Nama Ruang Rapat"
+              required
+              value={roomName()}
+              placeholder="Contoh: Ruang Rapat Utama"
+              onChange={(v) => roomName.set(v)}
+              class="flex-1 min-w-[200px]"
+            />
+          </View>
+          <View class="flex-row flex-wrap gap-3">
+            <AppInput
+              label="Lantai / Zona"
+              value={roomFloor()}
+              placeholder="Contoh: Lantai 2"
+              onChange={(v) => roomFloor.set(v)}
+              class="flex-1 min-w-[140px]"
+            />
+            <AppInput
+              testID="admin-room-capacity-input"
+              label="Kapasitas (Orang)"
+              required
+              keyboardType="numeric"
+              value={roomCapacity()}
+              onChange={(v) => roomCapacity.set(v)}
+              class="w-[140px]"
+            />
+          </View>
+          <AppInput
+            label="Fasilitas (pisahkan dengan koma)"
+            value={roomFacilities()}
+            placeholder="Proyektor, Audio Konferensi, Wi-Fi"
+            onChange={(v) => roomFacilities.set(v)}
+          />
+          <AppSwitch
+            checked={roomVipOnly()}
+            label="Khusus Protokol Tamu VIP (tidak tampil di formulir publik)"
+            onChange={(v) => roomVipOnly.set(v)}
+          />
+          <AppSwitch
+            checked={roomActive()}
+            label="Status Aktif"
+            onChange={(v) => roomActive.set(v)}
           />
         </ModalDialog>
 

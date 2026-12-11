@@ -70,11 +70,18 @@ function makeVisit(overrides: Record<string, unknown> = {}) {
     agency_id: AGENCY_DISKOMINFO.id,
     department_id: DEPT_SPBE.id,
     location_id: LOC_LOBI.id,
+    meeting_room_id: null,
     host_user_id: HOST_BUDI.id,
     visit_code: "VST-20261214-000101",
     visit_kind: "scheduled",
     party_type: "group",
     status: "rescheduled",
+    is_vip: false,
+    vip_tier: null,
+    protocol_officer_user_id: null,
+    protocol_notes: null,
+    parking_slot: null,
+    vip_priority_notified_at: null,
     visitor_name: "Rina Kartika",
     visitor_origin: "Pemkab Sumedang",
     visitor_phone_masked: "0812*****789",
@@ -131,6 +138,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           agency: AGENCY_DISKOMINFO,
           departments: [{ id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code }],
           locations: [{ id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address }],
+          meeting_rooms: [],
           hosts: [{ id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title }],
         },
       },
@@ -161,6 +169,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           agency: AGENCY_DISKOMINFO,
           department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
           location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
+          meeting_room: null,
           host: { id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title },
           members: [{ id: "m1", full_name: "Andi Staf", title_or_role: "Analis", checked_in: false }],
           events: [{ id: "e1", event_type: "visit.submitted", note: null, metadata_json: {}, created_at: "2026-12-10T04:00:00Z" }],
@@ -179,6 +188,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
             agency: AGENCY_DISKOMINFO,
             department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
             location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
+            meeting_room: null,
             host: { id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title },
             members: [{ id: "m1", full_name: "Andi Staf", title_or_role: "Analis", checked_in: false }],
             events: [],
@@ -198,6 +208,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
             agency: AGENCY_DISKOMINFO,
             department: null,
             location: null,
+            meeting_room: null,
             host: null,
             members: [],
             events: [],
@@ -291,6 +302,7 @@ test("mode kiosk: unlock PIN Lokasi, scan QR check-in dengan auto-reset countdow
           agency: AGENCY_DISKOMINFO,
           departments: [{ id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code }],
           locations: [{ id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address }],
+          meeting_rooms: [],
           hosts: [{ id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title }],
         },
       },
@@ -377,6 +389,7 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
       [`GET ${BASE}/notifications*`]: { body: { data: [], unread_count: 0 } },
       [`GET ${BASE}/agency/departments*`]: { body: { data: [DEPT_SPBE] } },
       [`GET ${BASE}/agency/locations*`]: { body: { data: [LOC_LOBI] } },
+      [`GET ${BASE}/agency/meeting-rooms*`]: { body: { data: [] } },
       [`GET ${BASE}/agency/hosts`]: { body: { data: [HOST_BUDI] } },
       [`GET ${BASE}/agency/visits`]: () => ({ body: { data: [currentVisit] } }),
       [`GET ${BASE}/agency/visits?*`]: () => ({ body: { data: [currentVisit] } }),
@@ -525,6 +538,7 @@ test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan
       },
       [`GET ${BASE}/agency/departments*`]: { body: { data: [DEPT_SPBE] } },
       [`GET ${BASE}/agency/locations*`]: { body: { data: [LOC_LOBI] } },
+      [`GET ${BASE}/agency/meeting-rooms*`]: { body: { data: [] } },
       [`GET ${BASE}/agency/hosts`]: { body: { data: [HOST_BUDI] } },
       [`GET ${BASE}/agency/settings`]: {
         body: {
@@ -658,6 +672,8 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
         },
       },
       [`GET ${BASE}/agency/locations*`]: () => ({ body: { data: adminLocs } }),
+      [`GET ${BASE}/agency/meeting-rooms/availability*`]: { body: { date: "2026-12-11", timezone: "Asia/Jakarta", data: [] } },
+      [`GET ${BASE}/agency/meeting-rooms*`]: { body: { data: [] } },
       [`GET ${BASE}/agency/users`]: { body: { data: [] } },
       [`GET ${BASE}/agency/settings`]: {
         body: {
@@ -984,6 +1000,7 @@ test("layout responsif mobile dan alur CRUD master data + pelimpahan + buat admi
       [`GET ${BASE}/notifications*`]: { body: { data: [], unread_count: 0 } },
       [`GET ${BASE}/agency/departments*`]: { body: { data: depts } },
       [`GET ${BASE}/agency/locations*`]: { body: { data: locs } },
+      [`GET ${BASE}/agency/meeting-rooms*`]: { body: { data: [] } },
       [`GET ${BASE}/agency/hosts`]: { body: { data: [HOST_BUDI] } },
       [`GET ${BASE}/agency/settings`]: {
         body: {
@@ -1100,6 +1117,8 @@ test("layout responsif mobile dan alur CRUD master data + pelimpahan + buat admi
         locs = [...locs, created];
         return { status: 201, body: { data: created } };
       },
+      [`GET ${BASE}/agency/meeting-rooms/availability*`]: { body: { date: "2026-12-11", timezone: "Asia/Jakarta", data: [] } },
+      [`GET ${BASE}/agency/meeting-rooms*`]: { body: { data: [] } },
       [`GET ${BASE}/agency/users`]: () => ({ body: { data: users } }),
       [`POST ${BASE}/agency/users`]: () => {
         const created = {
@@ -1198,6 +1217,7 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
           agency: AGENCY_DISKOMINFO,
           department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
           location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
+          meeting_room: null,
           host: { id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title },
           members: [],
           events: [],
@@ -1236,6 +1256,7 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
             agency: AGENCY_DISKOMINFO,
             department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
             location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
+            meeting_room: null,
             host: { id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title },
             members: [],
             events: [],
@@ -1263,5 +1284,190 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
 
   await app.waitFor("text:Terima Kasih — Survei IKM Telah Tercatat");
   await app.waitFor("text:97.22 / 100");
+});
+
+test("manajemen ruang rapat dan protokol tamu VIP: CRUD admin OPD dan penetapan protokol TU", async () => {
+  const ROOM_VIP = {
+    id: "rrrrrrrr-1111-4111-8111-111111111111",
+    agency_id: AGENCY_DISKOMINFO.id,
+    location_id: LOC_LOBI.id,
+    location_name: LOC_LOBI.name,
+    name: "Ruang Jamuan VIP",
+    code: "RR-VIP-01",
+    floor_label: "Lantai 1",
+    capacity: 8,
+    facilities: ["Sofa Protokol", "Layar Presentasi"],
+    is_vip_only: true,
+    is_active: true,
+    created_at: "2026-12-11T00:00:00Z",
+    updated_at: "2026-12-11T00:00:00Z",
+  };
+  let rooms: Array<typeof ROOM_VIP> = [];
+  let vipVisit = makeVisit({ status: "approved" });
+
+  // Part 1: Admin OPD creates a VIP-only meeting room
+  const adminApp = await open("./App.tsx", {
+    platform: "web",
+    width: 1280,
+    height: 900,
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-room-1" } },
+      [`GET ${BASE}/auth/me`]: {
+        body: {
+          user: {
+            id: "admin-1",
+            agency_id: AGENCY_DISKOMINFO.id,
+            department_id: null,
+            role: "agency_admin",
+            nip: "198601012010011005",
+            email: "admin@diskominfo.go.id",
+            full_name: "Admin Diskominfo",
+            job_title: "Admin OPD",
+            is_active: true,
+            agency: {
+              id: AGENCY_DISKOMINFO.id,
+              slug: "diskominfo",
+              name: AGENCY_DISKOMINFO.name,
+              short_name: AGENCY_DISKOMINFO.short_name,
+            },
+          },
+        },
+      },
+      [`GET ${BASE}/notifications*`]: { body: { data: [], unread_count: 0 } },
+      [`GET ${BASE}/agency/reports/summary*`]: {
+        body: {
+          agency: { id: AGENCY_DISKOMINFO.id, slug: "diskominfo", name: AGENCY_DISKOMINFO.name, short_name: "DISKOMINFO" },
+          period: { from: null, to: null, timezone: "Asia/Jakarta" },
+          totals: { total_visits: 0, total_planned_guests: 0, total_actual_guests: 0, scheduled_count: 0, walk_in_count: 0, individual_count: 0, group_count: 0, approved_or_attended_count: 0, rejected_count: 0, approval_rate_percent: 0, auto_closed_unreported_count: 0, anonymized_count: 0 },
+          ikm_summary: { respondent_count: 0, ikm_value: 0, service_grade: null, service_label: "Belum Ada Responden" },
+          by_status: { submitted: 0, approved: 0, rejected: 0, rescheduled: 0, checked_in: 0, checked_out: 0, auto_closed_unreported: 0, cancelled: 0, expired: 0 },
+          by_department: [], by_location: [], by_purpose_category: [], daily_series: [],
+        },
+      },
+      [`GET ${BASE}/agency/reports/ikm*`]: {
+        body: {
+          agency: { id: AGENCY_DISKOMINFO.id, slug: "diskominfo", name: AGENCY_DISKOMINFO.name, short_name: "DISKOMINFO" },
+          period: { from: null, to: null, timezone: "Asia/Jakarta" },
+          respondent_count: 0, eligible_visit_count: 0, response_rate_percent: 0, nrr_weighted: 0, ikm_value: 0, service_grade: null, service_label: "Belum Ada Responden", elements: [], by_department: [], recent_feedbacks: [],
+        },
+      },
+      [`GET ${BASE}/agency/visits*`]: { body: { data: [] } },
+      [`GET ${BASE}/agency/departments*`]: { body: { data: [DEPT_SPBE] } },
+      [`GET ${BASE}/agency/locations*`]: { body: { data: [LOC_LOBI] } },
+      [`GET ${BASE}/agency/meeting-rooms/availability*`]: () => ({
+        body: {
+          date: "2026-12-11",
+          timezone: "Asia/Jakarta",
+          data: rooms.map((room) => ({ room, booked_slots: [] })),
+        },
+      }),
+      [`GET ${BASE}/agency/meeting-rooms*`]: () => ({ body: { data: rooms } }),
+      [`POST ${BASE}/agency/meeting-rooms`]: (req) => {
+        expect(req.body).toContain("RR-VIP-01");
+        rooms = [ROOM_VIP];
+        return { status: 201, body: { data: ROOM_VIP } };
+      },
+      [`GET ${BASE}/agency/users`]: { body: { data: [] } },
+      [`GET ${BASE}/agency/settings`]: {
+        body: {
+          data: {
+            ...AGENCY_DISKOMINFO,
+            letterhead_json: {},
+            pii_retention_days: 365,
+            is_active: true,
+            updated_at: "2026-12-01T00:00:00Z",
+          },
+        },
+      },
+    },
+  });
+
+  await adminApp.waitFor("id:nav-admin");
+  await adminApp.press("id:nav-admin");
+  await adminApp.waitFor("id:admin-tab-rooms");
+  await adminApp.press("id:admin-tab-rooms");
+  await adminApp.waitFor("id:admin-add-room-btn");
+  await adminApp.press("id:admin-add-room-btn");
+  await adminApp.waitFor("id:admin-save-room-btn");
+  await adminApp.type("id:admin-room-code-input", "RR-VIP-01");
+  await adminApp.type("id:admin-room-name-input", "Ruang Jamuan VIP");
+  await adminApp.press("id:admin-save-room-btn");
+  await adminApp.waitFor("text:Ruang Rapat Ruang Jamuan VIP berhasil ditambahkan.");
+
+  // Part 2: TU / Approver sets VIP protocol & parking slot
+  const tuApp = await open("./App.tsx", {
+    platform: "web",
+    width: 1280,
+    height: 900,
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-vip-1" } },
+      [`GET ${BASE}/auth/me`]: {
+        body: {
+          user: {
+            id: HOST_BUDI.id,
+            agency_id: AGENCY_DISKOMINFO.id,
+            department_id: DEPT_SPBE.id,
+            role: "approver_host",
+            nip: "198801012015011001",
+            email: "budi.host@diskominfo.go.id",
+            full_name: HOST_BUDI.full_name,
+            job_title: HOST_BUDI.job_title,
+            is_active: true,
+            agency: {
+              id: AGENCY_DISKOMINFO.id,
+              slug: "diskominfo",
+              name: AGENCY_DISKOMINFO.name,
+              short_name: AGENCY_DISKOMINFO.short_name,
+            },
+          },
+        },
+      },
+      [`GET ${BASE}/notifications*`]: { body: { data: [], unread_count: 0 } },
+      [`GET ${BASE}/agency/departments*`]: { body: { data: [DEPT_SPBE] } },
+      [`GET ${BASE}/agency/locations*`]: { body: { data: [LOC_LOBI] } },
+      [`GET ${BASE}/agency/meeting-rooms*`]: { body: { data: [ROOM_VIP] } },
+      [`GET ${BASE}/agency/hosts`]: { body: { data: [HOST_BUDI] } },
+      [`GET ${BASE}/agency/settings`]: {
+        body: {
+          data: {
+            ...AGENCY_DISKOMINFO,
+            letterhead_json: {},
+            pii_retention_days: 365,
+            is_active: true,
+            updated_at: "2026-12-01T00:00:00Z",
+          },
+        },
+      },
+      [`GET ${BASE}/agency/visits`]: () => ({ body: { data: [vipVisit] } }),
+      [`GET ${BASE}/agency/visits?*`]: () => ({ body: { data: [vipVisit] } }),
+      [`GET ${BASE}/agency/visits/vvvvvvvv-1111-4111-8111-111111111111`]: () => ({
+        body: { data: vipVisit, members: [], events: [] },
+      }),
+      [`PATCH ${BASE}/agency/visits/vvvvvvvv-1111-4111-8111-111111111111/protocol`]: (req) => {
+        expect(req.body).toContain("VIP-A1");
+        vipVisit = makeVisit({
+          status: "approved",
+          is_vip: true,
+          vip_tier: "vip_pimpinan",
+          meeting_room_id: ROOM_VIP.id,
+          parking_slot: "VIP-A1",
+          protocol_notes: "Sambut di lobi utama.",
+        });
+        return { body: { data: vipVisit, members: [], events: [] } };
+      },
+    },
+  });
+
+  await tuApp.waitFor("id:nav-approvals");
+  await tuApp.press("id:nav-approvals");
+  await tuApp.waitFor("id:approver-action-protocol");
+  await tuApp.press("id:approver-action-protocol");
+  await tuApp.waitFor("id:approver-proto-vip-switch");
+  await tuApp.press("id:approver-proto-vip-switch");
+  await tuApp.waitFor("id:approver-proto-parking-input");
+  await tuApp.type("id:approver-proto-parking-input", "VIP-A1");
+  await tuApp.type("id:approver-proto-notes-input", "Sambut di lobi utama.");
+  await tuApp.press("id:approver-save-protocol-btn");
+  await tuApp.waitFor("text:Protokol VIP & Ruang Rapat untuk VST-20261214-000101 berhasil diperbarui.");
 });
 

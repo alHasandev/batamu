@@ -18,6 +18,7 @@ import type {
   KioskWalkInResponse,
   LetterheadJson,
   LocationView,
+  MeetingRoomView,
   NotificationListResponse,
   NotificationView,
   OperatingHoursJson,
@@ -30,9 +31,11 @@ import type {
   PublicAgencySummary,
   PublicVisitCreatedResponse,
   PublicVisitDetailResponse,
+  RoomAvailabilityResponse,
   SubmitVisitSurveyInput,
   UnmaskPiiResponse,
   UserRole,
+  VipTier,
   VisitKind,
   VisitMemberInput,
   VisitStatus,
@@ -336,6 +339,7 @@ export async function getPublicAgencyDetail(
 export interface SubmitPublicVisitPayload {
   department_id: string;
   location_id?: string | null;
+  meeting_room_id?: string | null;
   host_user_id?: string | null;
   party_type: "individual" | "group";
   visitor_name: string;
@@ -369,6 +373,7 @@ export async function submitPublicVisit(
       body: {
         department_id: payload.department_id,
         location_id: payload.location_id || null,
+        meeting_room_id: payload.meeting_room_id || null,
         host_user_id: payload.host_user_id || null,
         party_type: payload.party_type,
         visitor_name: payload.visitor_name,
@@ -392,6 +397,7 @@ export async function submitPublicVisit(
     {
       department_id: payload.department_id,
       location_id: payload.location_id,
+      meeting_room_id: payload.meeting_room_id,
       host_user_id: payload.host_user_id,
       party_type: payload.party_type,
       visitor_name: payload.visitor_name,
@@ -620,12 +626,20 @@ export async function listAgencyVisits(filters?: {
   visit_kind?: VisitKind | string | null;
   department_id?: string | null;
   location_id?: string | null;
+  meeting_room_id?: string | null;
+  is_vip?: boolean | null;
   date?: string | null;
   search?: string | null;
   limit?: number | null;
 }): Promise<AgencyVisitView[]> {
   const res = await apiRequest<{ data: AgencyVisitView[] }>(
-    `/agency/visits${buildQuery(filters ?? {})}`,
+    `/agency/visits${buildQuery({
+      ...filters,
+      is_vip:
+        filters?.is_vip === null || filters?.is_vip === undefined
+          ? undefined
+          : String(filters.is_vip),
+    })}`,
   );
   return res.data;
 }
@@ -702,11 +716,40 @@ export async function createAgencyWalkIn(
 
 export async function approveAgencyVisit(
   visitId: string,
-  payload: { location_id?: string | null; note?: string | null },
+  payload: {
+    location_id?: string | null;
+    meeting_room_id?: string | null;
+    force_room_conflict?: boolean;
+    is_vip?: boolean;
+    vip_tier?: VipTier | null;
+    protocol_officer_user_id?: string | null;
+    protocol_notes?: string | null;
+    parking_slot?: string | null;
+    note?: string | null;
+  },
 ): Promise<AgencyVisitDetailResponse> {
   return apiRequest<AgencyVisitDetailResponse>(
     `/agency/visits/${encodeURIComponent(visitId)}/approve`,
     { method: "POST", body: payload },
+  );
+}
+
+export async function updateAgencyVisitProtocol(
+  visitId: string,
+  payload: {
+    is_vip?: boolean;
+    vip_tier?: VipTier | null;
+    protocol_officer_user_id?: string | null;
+    protocol_notes?: string | null;
+    parking_slot?: string | null;
+    meeting_room_id?: string | null;
+    force_room_conflict?: boolean;
+    notify_priority?: boolean;
+  },
+): Promise<AgencyVisitDetailResponse> {
+  return apiRequest<AgencyVisitDetailResponse>(
+    `/agency/visits/${encodeURIComponent(visitId)}/protocol`,
+    { method: "PATCH", body: payload },
   );
 }
 
@@ -725,6 +768,8 @@ export async function rescheduleAgencyVisit(
   payload: {
     scheduled_start_at: string;
     scheduled_end_at: string;
+    meeting_room_id?: string | null;
+    force_room_conflict?: boolean;
     reason?: string | null;
   },
 ): Promise<AgencyRescheduleResponse> {
@@ -843,6 +888,76 @@ export async function listAgencyLocations(
     `/agency/locations${buildQuery({ active_only: activeOnly ? "true" : undefined })}`,
   );
   return res.data;
+}
+
+// Meeting Rooms CRUD & Availability
+export async function listAgencyMeetingRooms(filters?: {
+  location_id?: string | null;
+  active_only?: boolean;
+}): Promise<MeetingRoomView[]> {
+  const res = await apiRequest<{ data: MeetingRoomView[] }>(
+    `/agency/meeting-rooms${buildQuery({
+      location_id: filters?.location_id,
+      active_only: filters?.active_only ? "true" : undefined,
+    })}`,
+  );
+  return res.data;
+}
+
+export async function getAgencyRoomAvailability(filters?: {
+  date?: string | null;
+  location_id?: string | null;
+}): Promise<RoomAvailabilityResponse> {
+  return apiRequest<RoomAvailabilityResponse>(
+    `/agency/meeting-rooms/availability${buildQuery({
+      date: filters?.date,
+      location_id: filters?.location_id,
+    })}`,
+  );
+}
+
+export async function createAgencyMeetingRoom(payload: {
+  location_id: string;
+  name: string;
+  code: string;
+  floor_label?: string | null;
+  capacity?: number;
+  facilities?: string[];
+  is_vip_only?: boolean;
+  is_active?: boolean;
+}): Promise<MeetingRoomView> {
+  const res = await apiRequest<{ data: MeetingRoomView }>("/agency/meeting-rooms", {
+    method: "POST",
+    body: payload,
+  });
+  return res.data;
+}
+
+export async function updateAgencyMeetingRoom(
+  roomId: string,
+  payload: {
+    location_id?: string;
+    name?: string;
+    code?: string;
+    floor_label?: string | null;
+    capacity?: number;
+    facilities?: string[];
+    is_vip_only?: boolean;
+    is_active?: boolean;
+  },
+): Promise<MeetingRoomView> {
+  const res = await apiRequest<{ data: MeetingRoomView }>(
+    `/agency/meeting-rooms/${encodeURIComponent(roomId)}`,
+    { method: "PUT", body: payload },
+  );
+  return res.data;
+}
+
+export async function deleteAgencyMeetingRoom(roomId: string): Promise<void> {
+  await apiRequest<{ message: string }>(
+    `/agency/meeting-rooms/${encodeURIComponent(roomId)}`,
+    { method: "DELETE" },
+  );
 }
 
 export async function createAgencyLocation(payload: {

@@ -6,7 +6,7 @@ use serde::Serialize;
 use crate::domain::schedule::resolve_timezone;
 use crate::http::middleware::agency_scope::ScopedAgency;
 use crate::models::{
-    Agency, IdDocType, PartyType, User, Visit, VisitEvent, VisitKind, VisitMember, VisitPolicy, VisitStatus,
+    Agency, IdDocType, PartyType, User, VipTier, Visit, VisitEvent, VisitKind, VisitMember, VisitPolicy, VisitStatus,
 };
 
 #[laravel::query]
@@ -15,6 +15,8 @@ pub struct AgencyVisitFilters {
     pub visit_kind: Option<VisitKind>,
     pub department_id: Option<Uuid>,
     pub location_id: Option<Uuid>,
+    pub meeting_room_id: Option<Uuid>,
+    pub is_vip: Option<bool>,
     pub date: Option<civil::Date>,
     pub limit: Option<u64>,
     pub search: Option<String>,
@@ -26,11 +28,18 @@ pub struct AgencyVisitView {
     pub agency_id: Uuid,
     pub department_id: Uuid,
     pub location_id: Option<Uuid>,
+    pub meeting_room_id: Option<Uuid>,
     pub host_user_id: Option<Uuid>,
     pub visit_code: String,
     pub visit_kind: VisitKind,
     pub party_type: PartyType,
     pub status: VisitStatus,
+    pub is_vip: bool,
+    pub vip_tier: Option<VipTier>,
+    pub protocol_officer_user_id: Option<Uuid>,
+    pub protocol_notes: Option<String>,
+    pub parking_slot: Option<String>,
+    pub vip_priority_notified_at: Option<Timestamp>,
     pub visitor_name: String,
     pub visitor_origin: Option<String>,
     pub visitor_phone_masked: Option<String>,
@@ -59,11 +68,18 @@ impl From<Visit> for AgencyVisitView {
             agency_id: visit.agency_id,
             department_id: visit.department_id,
             location_id: visit.location_id,
+            meeting_room_id: visit.meeting_room_id,
             host_user_id: visit.host_user_id,
             visit_code: visit.visit_code,
             visit_kind: visit.visit_kind,
             party_type: visit.party_type,
             status: visit.status,
+            is_vip: visit.is_vip,
+            vip_tier: visit.vip_tier,
+            protocol_officer_user_id: visit.protocol_officer_user_id,
+            protocol_notes: visit.protocol_notes,
+            parking_slot: visit.parking_slot,
+            vip_priority_notified_at: visit.vip_priority_notified_at,
             visitor_name: visit.visitor_name,
             visitor_origin: visit.visitor_origin,
             visitor_phone_masked: visit.visitor_phone_masked,
@@ -203,6 +219,10 @@ pub async fn index(
         .when_some(filters.location_id, |q, loc_id| {
             q.filter(Visit::location_id.eq(Some(loc_id)))
         })
+        .when_some(filters.meeting_room_id, |q, room_id| {
+            q.filter(Visit::meeting_room_id.eq(Some(room_id)))
+        })
+        .when_some(filters.is_vip, |q, is_vip| q.filter(Visit::is_vip.eq(is_vip)))
         .when_some(date_bounds, |q, (start_ts, end_ts)| {
             q.filter(
                 (Visit::scheduled_start_at.ge(start_ts) & Visit::scheduled_start_at.lt(end_ts))

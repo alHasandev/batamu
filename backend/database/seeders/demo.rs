@@ -1,6 +1,6 @@
 use laravel::db;
 use laravel::hash;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::str::Uuid;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::json;
@@ -9,8 +9,8 @@ use crate::actions::audit::{AuditEntry, record_audit_log};
 use crate::actions::visits::{CURRENT_PRIVACY_POLICY_VERSION, encrypt_and_mask_pii, record_visit_event};
 use crate::domain::ikm::{IkmScores, calculate_survey_metrics};
 use crate::models::{
-    Agency, Department, IdDocType, Location, Notification, NotificationChannel, NotificationStatus, PartyType,
-    SurveyChannel, User, UserRole, Visit, VisitKind, VisitMember, VisitStatus, VisitSurvey,
+    Agency, Department, IdDocType, Location, MeetingRoom, Notification, NotificationChannel, NotificationStatus,
+    PartyType, SurveyChannel, User, UserRole, VipTier, Visit, VisitKind, VisitMember, VisitStatus, VisitSurvey,
 };
 use crate::services::pii;
 
@@ -203,6 +203,39 @@ async fn ensure_location(agency: &Agency, name: &str, address: &str, kiosk_pin: 
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
+async fn ensure_meeting_room(
+    agency: &Agency,
+    location: &Location,
+    code: &str,
+    name: &str,
+    floor_label: &str,
+    capacity: i32,
+    facilities: &[&str],
+    is_vip_only: bool,
+) -> laravel::Result<MeetingRoom> {
+    if let Some(existing) = MeetingRoom::query()
+        .filter(MeetingRoom::agency_id.eq(agency.id) & MeetingRoom::code.eq(code))
+        .first()
+        .await?
+    {
+        return Ok(existing);
+    }
+
+    create!(MeetingRoom {
+        agency_id: agency.id,
+        location_id: location.id,
+        name: name.to_owned(),
+        code: code.to_owned(),
+        floor_label: Some(floor_label.to_owned()),
+        capacity,
+        facilities_json: json!(facilities),
+        is_vip_only,
+        is_active: true,
+    })
+    .await
+}
+
 async fn ensure_user(spec: UserSpec<'_>) -> laravel::Result<(User, bool)> {
     let email = spec.email.trim().to_lowercase();
     if let Some(existing) = User::query().filter(User::email.eq(&email)).first().await? {
@@ -242,12 +275,19 @@ async fn ensure_demo_visit(spec: DemoVisitSpec<'_>) -> laravel::Result<()> {
         agency_id: spec.agency_id,
         department_id: spec.department_id,
         location_id: spec.location_id,
+        meeting_room_id: None::<Uuid>,
         host_user_id: spec.host_user_id,
         visit_code: spec.visit_code.to_owned(),
         tracking_token_hash,
         visit_kind: spec.visit_kind,
         party_type: spec.party_type,
         status: spec.status,
+        is_vip: false,
+        vip_tier: None::<VipTier>,
+        protocol_officer_user_id: None::<Uuid>,
+        protocol_notes: None::<String>,
+        parking_slot: None::<String>,
+        vip_priority_notified_at: None::<Timestamp>,
         visitor_name: spec.visitor_name.to_owned(),
         visitor_origin: Some(spec.visitor_origin.to_owned()),
         visitor_phone_enc: pii_fields.visitor_phone_enc,
@@ -366,6 +406,36 @@ async fn ensure_demo_survey(
     })
     .await?;
 
+    Ok(())
+}
+
+async fn ensure_demo_visit_room_and_vip(
+    visit_code: &str,
+    room: &MeetingRoom,
+    is_vip: bool,
+    vip_tier: Option<VipTier>,
+    protocol_officer_user_id: Option<Uuid>,
+    parking_slot: Option<&str>,
+    protocol_notes: Option<&str>,
+) -> laravel::Result<()> {
+    let Some(mut visit) = Visit::query().filter(Visit::visit_code.eq(visit_code)).first().await? else {
+        return Ok(());
+    };
+    if visit.meeting_room_id.is_some() || visit.is_vip {
+        return Ok(());
+    }
+    let now = laravel::now().timestamp();
+    update!(visit {
+        meeting_room_id: Some(room.id),
+        location_id: Some(room.location_id),
+        is_vip,
+        vip_tier,
+        protocol_officer_user_id,
+        parking_slot: parking_slot.map(str::to_owned),
+        protocol_notes: protocol_notes.map(str::to_owned),
+        vip_priority_notified_at: is_vip.then_some(now),
+    })
+    .await?;
     Ok(())
 }
 fn wib_ts(date: laravel::time::civil::Date, hour: i8, minute: i8) -> Timestamp {
@@ -1053,6 +1123,65 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
             SurveyChannel::Kiosk,
         )
         .await?;
+
+        let dki_room_aptika = ensure_meeting_room(
+            &diskominfo,
+            &dki_lobby,
+            "RR-APTIKA-01",
+            "Ruang Rapat Aptika Lt. 2",
+            "Lantai 2",
+            16,
+            &["Videotron", "Audio Konferensi", "Wi-Fi Khusus"],
+            false,
+        )
+        .await?;
+        let dki_room_vip = ensure_meeting_room(
+            &diskominfo,
+            &dki_lobby,
+            "RR-VIP-KADIS",
+            "Ruang Jamuan Pimpinan (VIP)",
+            "Lantai 1 Sayap Timur",
+            8,
+            &["Sofa Protokol", "Layar Presentasi", "Akses Lobi Khusus"],
+            true,
+        )
+        .await?;
+
+        let bpd_room_utama = ensure_meeting_room(
+            &bappeda,
+            &bpd_lobby,
+            "RR-BPD-01",
+            "Aula Rapat Utama Bappeda",
+            "Lantai 2",
+            30,
+            &["Proyektor Dual", "Pengeras Suara", "Meja Bundar"],
+            false,
+        )
+        .await?;
+
+        ensure_demo_visit_room_and_vip(
+            DEMO_DISKOMINFO_APPROVED_CODE,
+            &dki_room_aptika,
+            false,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await?;
+
+        ensure_demo_visit_room_and_vip(
+            DEMO_BAPPEDA_APPROVED_CODE,
+            &bpd_room_utama,
+            true,
+            Some(VipTier::VipPimpinan),
+            Some(bpd_host.id),
+            Some("VIP-01 Depan Lobi"),
+            Some("Penyambutan protokol oleh Kasubbag Umum & TU serta pengawalan parkir depan lobi."),
+        )
+        .await?;
+
+        let _ = dki_room_vip;
 
         Ok::<_, laravel::Error>(())
     })

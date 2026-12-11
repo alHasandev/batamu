@@ -18,6 +18,8 @@ export const id = {
     groupVisit: "Rombongan",
     visitPass: "Tiket Kunjungan",
     visitorBadge: "Kartu Tamu",
+    meetingRoom: "Ruang Rapat",
+    vipProtocol: "Protokol Tamu VIP",
   },
   nav: {
     publicPortal: "Portal Publik",
@@ -89,6 +91,13 @@ export const id = {
     "visit.expired": "Kunjungan kedaluwarsa karena melewati tanggal",
     "visit.pii_anonymized": "Data pribadi (PII) dianonimkan sesuai kebijakan UU PDP",
     "visit.survey_submitted": "Survei Kepuasan Masyarakat (IKM) dikirim oleh Tamu",
+    "visit.vip_protocol_updated": "Pengaturan Ruang Rapat / Protokol Tamu VIP diperbarui",
+  } as Record<string, string>,
+  vipTiers: {
+    vvip: "VVIP",
+    vip_pimpinan: "VIP Pimpinan",
+    vip_tamu_negara: "VIP Tamu Negara / Resmi",
+    vip_mitra: "VIP Mitra Strategis",
   } as Record<string, string>,
   ikm: {
     title: "Survei Kepuasan Masyarakat (IKM)",
@@ -251,6 +260,7 @@ export const id = {
     tabVisits: "Kunjungan & Audit PII",
     tabDepartments: "Unit Kerja",
     tabLocations: "Lokasi & PIN Kiosk",
+    tabRooms: "Ruang Rapat",
     tabUsers: "Pegawai OPD",
     tabSettings: "Pengaturan & Kop OPD",
     unmaskButton: "Buka Data PII Lengkap",

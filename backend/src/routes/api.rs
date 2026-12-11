@@ -63,6 +63,7 @@ pub fn routes(route: &mut Router) {
             route.post("/visits/{visit}/reject", agency::visit_rejections::store);
             route.post("/visits/{visit}/reschedule", agency::visit_reschedules::store);
             route.post("/visits/{visit}/delegate", agency::visit_delegations::store);
+            route.patch("/visits/{visit}/protocol", agency::visit_protocols::update);
             route.post("/visits/{visit}/check-in", agency::visit_check_ins::store);
             route.post("/visits/{visit}/check-out", agency::visit_check_outs::store);
             route.post("/visits/{visit}/unmask-pii", agency::visit_pii_unmasks::store);
@@ -78,6 +79,12 @@ pub fn routes(route: &mut Router) {
             route.put("/locations/{location}", agency::locations::update);
             route.patch("/locations/{location}", agency::locations::update);
             route.delete("/locations/{location}", agency::locations::destroy);
+            route.get("/meeting-rooms", agency::meeting_rooms::index);
+            route.get("/meeting-rooms/availability", agency::meeting_rooms::availability);
+            route.post("/meeting-rooms", agency::meeting_rooms::store);
+            route.put("/meeting-rooms/{room}", agency::meeting_rooms::update_room);
+            route.patch("/meeting-rooms/{room}", agency::meeting_rooms::update_room);
+            route.delete("/meeting-rooms/{room}", agency::meeting_rooms::destroy);
             route.get("/hosts", agency::hosts::index);
             route.get("/users", agency::users::index);
             route.post("/users", agency::users::store);

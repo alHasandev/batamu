@@ -19,6 +19,7 @@ export type VisitStatus =
   | "expired";
 
 export type IdDocType = "ktp" | "sim" | "paspor" | "kartu_pegawai" | "lainnya";
+export type VipTier = "vvip" | "vip_pimpinan" | "vip_tamu_negara" | "vip_mitra";
 
 export interface HealthResponse {
   status: string;
@@ -86,6 +87,16 @@ export interface PublicLocationItem {
   address: string | null;
 }
 
+export interface PublicMeetingRoomItem {
+  id: string;
+  location_id: string;
+  name: string;
+  code: string;
+  floor_label: string | null;
+  capacity: number;
+  facilities_json: string[];
+}
+
 export interface PublicHostItem {
   id: string;
   department_id: string | null;
@@ -97,6 +108,7 @@ export interface PublicAgencyDetailResponse {
   agency: PublicAgencySummary;
   departments: PublicDepartmentItem[];
   locations: PublicLocationItem[];
+  meeting_rooms: PublicMeetingRoomItem[];
   hosts: PublicHostItem[];
 }
 
@@ -131,6 +143,7 @@ export interface PublicVisitView {
   agency_id: string;
   department_id: string;
   location_id: string | null;
+  meeting_room_id: string | null;
   host_user_id: string | null;
   visit_code: string;
   visit_kind: VisitKind;
@@ -206,6 +219,7 @@ export interface PublicVisitDetailResponse {
   agency: PublicAgencySummary;
   department: PublicDepartmentItem | null;
   location: PublicLocationItem | null;
+  meeting_room: PublicMeetingRoomItem | null;
   host: PublicHostItem | null;
   members: PublicVisitMemberView[];
   events: PublicVisitEventView[];
@@ -236,7 +250,50 @@ export interface KioskScanResponse {
 }
 
 export interface AgencyVisitView extends PublicVisitView {
+  is_vip: boolean;
+  vip_tier: VipTier | null;
+  protocol_officer_user_id: string | null;
+  protocol_notes: string | null;
+  parking_slot: string | null;
+  vip_priority_notified_at: string | null;
   anonymized_at: string | null;
+}
+
+export interface MeetingRoomView {
+  id: string;
+  agency_id: string;
+  location_id: string;
+  location_name: string | null;
+  name: string;
+  code: string;
+  floor_label: string | null;
+  capacity: number;
+  facilities: string[];
+  is_vip_only: boolean;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoomBookedSlotView {
+  visit_id: string;
+  visit_code: string;
+  status: VisitStatus;
+  is_vip: boolean;
+  purpose_category: string;
+  scheduled_start_at: string | null;
+  scheduled_end_at: string | null;
+}
+
+export interface RoomAvailabilityItem {
+  room: MeetingRoomView;
+  booked_slots: RoomBookedSlotView[];
+}
+
+export interface RoomAvailabilityResponse {
+  date: string;
+  timezone: string;
+  data: RoomAvailabilityItem[];
 }
 
 export interface AgencyVisitMemberView extends PublicVisitMemberView {

@@ -44,6 +44,7 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
   // Form fields
   const departmentId = signal<string | null>(null);
   const locationId = signal<string | null>(null);
+  const meetingRoomId = signal<string | null>(null);
   const hostUserId = signal<string | null>(null);
   const partyType = signal<"individual" | "group">("individual");
   const visitorName = signal("");
@@ -113,6 +114,21 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
       value: l.id,
       title: l.address ? `${l.name} (${l.address})` : l.name,
     }));
+
+  const meetingRoomItems = (): SelectItem[] => {
+    const selectedLoc = locationId();
+    const allRooms = detail()?.meeting_rooms ?? [];
+    const filtered = selectedLoc
+      ? allRooms.filter((r) => r.location_id === selectedLoc)
+      : allRooms;
+    return filtered.map((r) => ({
+      value: r.id,
+      title: `${r.name} (${r.code}, kap. ${r.capacity}${r.floor_label ? `, ${r.floor_label}` : ""})`,
+    }));
+  };
+
+  const selectedMeetingRoom = () =>
+    (detail()?.meeting_rooms ?? []).find((r) => r.id === meetingRoomId()) ?? null;
 
   const hostItems = (): SelectItem[] => {
     const selectedDept = departmentId();
@@ -203,6 +219,7 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
       const res = await submitPublicVisit(props.slug, {
         department_id: departmentId()!,
         location_id: locationId(),
+        meeting_room_id: meetingRoomId(),
         host_user_id: hostUserId(),
         party_type: partyType(),
         visitor_name: visitorName().trim(),
@@ -344,9 +361,34 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                     value={locationId()}
                     placeholder="Pilih Lokasi Kedatangan"
                     error={fieldErr("location_id")}
-                    onChange={(val) => locationId.set(val)}
+                    onChange={(val) => {
+                      locationId.set(val);
+                      const curRoom = selectedMeetingRoom();
+                      if (val && curRoom && curRoom.location_id !== val) {
+                        meetingRoomId.set(null);
+                      }
+                    }}
                     class="flex-1 min-w-[240px]"
                   />
+                  <If when={(detail()?.meeting_rooms?.length ?? 0) > 0}>
+                    <AppSelect
+                      testID="visit-room-select"
+                      label={`${id.glossary.meetingRoom} (${id.common.optionalField})`}
+                      cleanable
+                      items={meetingRoomItems()}
+                      value={meetingRoomId()}
+                      placeholder="Pilih Ruang Rapat jika memerlukan ruangan"
+                      error={fieldErr("meeting_room_id")}
+                      onChange={(val) => {
+                        meetingRoomId.set(val);
+                        const room = (detail()?.meeting_rooms ?? []).find((r) => r.id === val);
+                        if (room && !locationId()) {
+                          locationId.set(room.location_id);
+                        }
+                      }}
+                      class="flex-1 min-w-[240px]"
+                    />
+                  </If>
                   <AppSelect
                     testID="visit-host-select"
                     label={`${id.glossary.host} yang Ditemui (${id.common.optionalField})`}
@@ -360,6 +402,19 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                     class="flex-1 min-w-[240px]"
                   />
                 </View>
+                <If when={Boolean(selectedMeetingRoom())}>
+                  <View class="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 gap-0.5">
+                    <Text class="text-xs font-bold text-[#0f2d52]">
+                      {selectedMeetingRoom()?.name} ({selectedMeetingRoom()?.code}) · Kapasitas{" "}
+                      {selectedMeetingRoom()?.capacity} orang
+                    </Text>
+                    <If when={(selectedMeetingRoom()?.facilities_json?.length ?? 0) > 0}>
+                      <Text class="text-[11px] text-slate-600">
+                        Fasilitas: {selectedMeetingRoom()?.facilities_json.join(", ")}
+                      </Text>
+                    </If>
+                  </View>
+                </If>
               </Card>
 
               {/* Section 2 */}
@@ -673,6 +728,19 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                     onPress={() => void handleSubmit()}
                   />
                 </View>
+                <If when={Boolean(selectedMeetingRoom())}>
+                  <View class="rounded-lg border border-sky-200 bg-sky-50/70 px-3 py-2 gap-0.5">
+                    <Text class="text-xs font-bold text-[#0f2d52]">
+                      {selectedMeetingRoom()?.name} ({selectedMeetingRoom()?.code}) · Kapasitas{" "}
+                      {selectedMeetingRoom()?.capacity} orang
+                    </Text>
+                    <If when={(selectedMeetingRoom()?.facilities_json?.length ?? 0) > 0}>
+                      <Text class="text-[11px] text-slate-600">
+                        Fasilitas: {selectedMeetingRoom()?.facilities_json.join(", ")}
+                      </Text>
+                    </If>
+                  </View>
+                </If>
               </Card>
             </View>
           }

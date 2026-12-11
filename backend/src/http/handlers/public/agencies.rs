@@ -1,8 +1,10 @@
 use laravel::prelude::*;
 use serde::Serialize;
 
-use crate::http::handlers::public::{PublicAgencySummary, PublicDepartmentItem, PublicHostItem, PublicLocationItem};
-use crate::models::{Agency, Department, Location, User, UserRole};
+use crate::http::handlers::public::{
+    PublicAgencySummary, PublicDepartmentItem, PublicHostItem, PublicLocationItem, PublicMeetingRoomItem,
+};
+use crate::models::{Agency, Department, Location, MeetingRoom, User, UserRole};
 use crate::services::storage::protected_download;
 
 #[laravel::query]
@@ -20,6 +22,7 @@ pub struct PublicAgencyDetailResponse {
     pub agency: PublicAgencySummary,
     pub departments: Vec<PublicDepartmentItem>,
     pub locations: Vec<PublicLocationItem>,
+    pub meeting_rooms: Vec<PublicMeetingRoomItem>,
     pub hosts: Vec<PublicHostItem>,
 }
 
@@ -65,6 +68,17 @@ pub async fn show(Params(slug): Params<String>) -> laravel::Result<Json<PublicAg
         .map(PublicLocationItem::from)
         .collect();
 
+    let meeting_rooms = MeetingRoom::query()
+        .filter(
+            MeetingRoom::agency_id.eq(agency.id) & MeetingRoom::is_active.eq(true) & MeetingRoom::is_vip_only.eq(false),
+        )
+        .order_by(MeetingRoom::name.asc())
+        .get()
+        .await?
+        .into_iter()
+        .map(PublicMeetingRoomItem::from)
+        .collect();
+
     let hosts = User::query()
         .filter(
             User::agency_id.eq(Some(agency.id))
@@ -82,6 +96,7 @@ pub async fn show(Params(slug): Params<String>) -> laravel::Result<Json<PublicAg
         agency: PublicAgencySummary::from(agency),
         departments,
         locations,
+        meeting_rooms,
         hosts,
     }))
 }

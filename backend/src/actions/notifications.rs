@@ -487,3 +487,101 @@ pub async fn notify_walk_in_arrived(visit: &Visit, agency: &Agency) -> laravel::
 
     Ok(email_jobs)
 }
+
+pub async fn notify_vip_protocol_alert(
+    visit: &Visit,
+    agency: &Agency,
+    room_name: Option<&str>,
+    actor_user_id: Option<Uuid>,
+) -> laravel::Result<Vec<DeliverNotificationEmail>> {
+    let mut recipients = User::query()
+        .filter(
+            User::agency_id.eq(Some(visit.agency_id))
+                & User::is_active.eq(true)
+                & User::role.is_in([UserRole::Receptionist, UserRole::AgencyAdmin]),
+        )
+        .get()
+        .await?;
+
+    for extra_id in [visit.protocol_officer_user_id, visit.host_user_id]
+        .into_iter()
+        .flatten()
+    {
+        if !recipients.iter().any(|u| u.id == extra_id)
+            && let Some(u) = User::query()
+                .filter(User::id.eq(extra_id) & User::agency_id.eq(Some(visit.agency_id)) & User::is_active.eq(true))
+                .first()
+                .await?
+        {
+            recipients.push(u);
+        }
+    }
+
+    if let Some(actor_id) = actor_user_id {
+        // Keep protocol officer and receptionists even if actor also holds one of those roles;
+        // only exclude the actor if they aren't the designated protocol officer or receptionist.
+        recipients.retain(|u| {
+            u.id != actor_id || Some(u.id) == visit.protocol_officer_user_id || u.role == UserRole::Receptionist
+        });
+    }
+
+    let mut payload = base_visit_payload(visit);
+    payload["is_vip"] = json!(true);
+    payload["vip_tier"] = json!(visit.vip_tier);
+    payload["meeting_room_id"] = json!(visit.meeting_room_id);
+    payload["meeting_room_name"] = json!(room_name);
+    payload["parking_slot"] = json!(visit.parking_slot);
+    payload["protocol_notes"] = json!(visit.protocol_notes);
+
+    create_in_app_notifications(&recipients, visit.agency_id, "visit.vip_alert", payload.clone()).await?;
+
+    let window = format_window(agency, visit.scheduled_start_at, visit.scheduled_end_at);
+    let tier_label = match visit.vip_tier {
+        Some(crate::models::VipTier::Vvip) => "VVIP",
+        Some(crate::models::VipTier::VipPimpinan) => "VIP Pimpinan",
+        Some(crate::models::VipTier::VipTamuNegara) => "VIP Tamu Negara / Resmi",
+        Some(crate::models::VipTier::VipMitra) => "VIP Mitra Strategis",
+        None => "VIP",
+    };
+
+    let mut email_jobs = Vec::new();
+    for recipient in recipients {
+        let subject = format!(
+            "[PRIORITAS {tier_label}] {} — {} ({})",
+            agency.short_name, visit.visitor_name, visit.visit_code
+        );
+        let (html_body, text_body) = render_visit_email_bodies(
+            &agency.name,
+            "Pemberitahuan Protokol Tamu VIP",
+            "Terdapat kunjungan berstatus VIP yang memerlukan kesiapan penyambutan, pengamanan, dan ruang rapat.",
+            &[
+                ("Kode Kunjungan", &visit.visit_code),
+                ("Kategori VIP", tier_label),
+                ("Nama Tamu VIP", &visit.visitor_name),
+                ("Asal Instansi", visit.visitor_origin.as_deref().unwrap_or("-")),
+                ("Jadwal", &window),
+                ("Ruang Rapat", room_name.unwrap_or("Belum ditetapkan")),
+                ("Slot Parkir", visit.parking_slot.as_deref().unwrap_or("-")),
+                ("Catatan Protokol", visit.protocol_notes.as_deref().unwrap_or("-")),
+            ],
+            None,
+            "Mohon koordinasikan kesiapan lobi, parkir, dan ruangan sesuai protokol instansi.",
+        );
+
+        email_jobs.push(
+            prepare_email_job(
+                visit.agency_id,
+                Some(recipient.id),
+                &recipient.email,
+                "visit.vip_alert",
+                payload.clone(),
+                subject,
+                html_body,
+                text_body,
+            )
+            .await?,
+        );
+    }
+
+    Ok(email_jobs)
+}

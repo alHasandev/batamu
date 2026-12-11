@@ -43,3 +43,11 @@ _Avoid_: Voucher, E-Ticket
 **Kartu Tamu** (`visitor_badge`):
 Kartu tanda pengenal fisik bernomor yang dipinjamkan di meja resepsionis selama tamu berada di area kantor.
 _Avoid_: ID Card, Lanyard, Badge
+
+**Ruang Rapat** (`meeting_room`):
+Ruangan pertemuan terjadwal milik suatu Lokasi di dalam OPD (termasuk kapasitas, fasilitas, dan opsi khusus Tamu VIP) yang dapat dialokasikan pada suatu Kunjungan.
+_Avoid_: Aula Bebas, Room Booking Umum
+
+**Tamu VIP / Protokol VIP** (`vip_visit` / `vip_protocol`):
+Status kunjungan prioritas bagi pimpinan daerah, tamu negara/protokol, atau mitra strategis yang memerlukan penugasan Petugas Protokol, pengamanan/parkir khusus, serta notifikasi prioritas ke lobi.
+_Avoid_: Tamu Khusus Non-Protokol, Priority Guest

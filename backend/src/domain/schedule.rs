@@ -3,7 +3,7 @@ use laravel::time::{Dates, Timestamp, ToSpan, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::models::{Agency, Visit, VisitStatus};
+use crate::models::{Agency, MeetingRoom, Visit, VisitStatus};
 
 const DEFAULT_TIMEZONE: &str = "Asia/Jakarta";
 
@@ -223,6 +223,90 @@ pub async fn find_host_schedule_conflicts(
             "conflict_count": conflict_count,
         }),
     }])
+}
+
+pub async fn find_meeting_room_conflicts(
+    agency_id: Uuid,
+    meeting_room_id: Uuid,
+    start: Timestamp,
+    end: Timestamp,
+    exclude_visit_id: Option<Uuid>,
+    blocking_only: bool,
+) -> laravel::Result<Vec<Visit>> {
+    let statuses = if blocking_only {
+        vec![VisitStatus::Approved, VisitStatus::CheckedIn]
+    } else {
+        vec![
+            VisitStatus::Submitted,
+            VisitStatus::Approved,
+            VisitStatus::Rescheduled,
+            VisitStatus::CheckedIn,
+        ]
+    };
+
+    Visit::query()
+        .filter(Visit::agency_id.eq(agency_id))
+        .filter(Visit::meeting_room_id.eq(Some(meeting_room_id)))
+        .filter(Visit::status.is_in(statuses))
+        .filter(Visit::scheduled_start_at.is_not_null() & Visit::scheduled_end_at.is_not_null())
+        .filter(Visit::scheduled_start_at.lt(end) & Visit::scheduled_end_at.gt(start))
+        .when_some(exclude_visit_id, |query, visit_id| query.filter(Visit::id.ne(visit_id)))
+        .order_by(Visit::scheduled_start_at.asc())
+        .get()
+        .await
+}
+
+pub fn check_meeting_room_capacity(room: &MeetingRoom, guest_count: i32) -> Option<ScheduleWarning> {
+    if guest_count <= room.capacity {
+        return None;
+    }
+    Some(ScheduleWarning {
+        code: "meeting_room_capacity_exceeded".to_owned(),
+        message: format!(
+            "Jumlah tamu ({guest_count} orang) melebihi kapasitas {} ({} orang). Pengajuan tetap dapat ditinjau.",
+            room.name, room.capacity
+        ),
+        metadata: json!({
+            "meeting_room_id": room.id,
+            "room_name": room.name,
+            "capacity": room.capacity,
+            "guest_count": guest_count,
+        }),
+    })
+}
+
+pub async fn evaluate_room_schedule_warnings(
+    agency_id: Uuid,
+    room: &MeetingRoom,
+    guest_count: i32,
+    start: Timestamp,
+    end: Timestamp,
+    exclude_visit_id: Option<Uuid>,
+) -> laravel::Result<Vec<ScheduleWarning>> {
+    let mut warnings = Vec::new();
+    if let Some(cap_warning) = check_meeting_room_capacity(room, guest_count) {
+        warnings.push(cap_warning);
+    }
+
+    let conflicts = find_meeting_room_conflicts(agency_id, room.id, start, end, exclude_visit_id, false).await?;
+    if !conflicts.is_empty() {
+        let conflicting_codes: Vec<String> = conflicts.into_iter().map(|v| v.visit_code).collect();
+        warnings.push(ScheduleWarning {
+            code: "meeting_room_conflict".to_owned(),
+            message: format!(
+                "{} sudah memiliki agenda lain yang beririsan pada waktu ini ({}).",
+                room.name,
+                conflicting_codes.join(", ")
+            ),
+            metadata: json!({
+                "meeting_room_id": room.id,
+                "room_name": room.name,
+                "conflicting_visit_codes": conflicting_codes,
+            }),
+        });
+    }
+
+    Ok(warnings)
 }
 
 pub async fn evaluate_schedule_warnings(

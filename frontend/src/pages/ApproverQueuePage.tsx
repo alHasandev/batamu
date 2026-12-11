@@ -11,10 +11,12 @@ import {
   listAgencyDepartments,
   listAgencyHosts,
   listAgencyLocations,
+  listAgencyMeetingRooms,
   listAgencyVisits,
   openExternalUrl,
   rejectAgencyVisit,
   rescheduleAgencyVisit,
+  updateAgencyVisitProtocol,
 } from "../api/client";
 import type {
   AgencyHostOption,
@@ -22,7 +24,9 @@ import type {
   AgencyVisitView,
   DepartmentView,
   LocationView,
+  MeetingRoomView,
   ScheduleWarning,
+  VipTier,
 } from "../api/types";
 import { refreshUnreadBadge } from "../components/AppShell";
 import {
@@ -30,6 +34,7 @@ import {
   AppButton,
   AppInput,
   AppSelect,
+  AppSwitch,
   Badge,
   Card,
   EmptyState,
@@ -60,6 +65,7 @@ export function ApproverQueuePage(): JSX.Element {
   const selectedDetail = signal<AgencyVisitDetailResponse | null>(null);
   const departments = signal<DepartmentView[]>([]);
   const locations = signal<LocationView[]>([]);
+  const meetingRooms = signal<MeetingRoomView[]>([]);
   const hosts = signal<AgencyHostOption[]>([]);
   const timezone = signal<string>("Asia/Jakarta");
 
@@ -72,7 +78,24 @@ export function ApproverQueuePage(): JSX.Element {
   // Approve modal
   const approveOpen = signal(false);
   const approveLocationId = signal<string | null>(null);
+  const approveRoomId = signal<string | null>(null);
+  const approveForceRoomConflict = signal(false);
+  const approveIsVip = signal(false);
+  const approveVipTier = signal<string | null>("vip_pimpinan");
+  const approveProtocolOfficerId = signal<string | null>(null);
+  const approveParkingSlot = signal("");
+  const approveProtocolNotes = signal("");
   const approveNote = signal("");
+
+  // Protocol / Room modal
+  const protocolOpen = signal(false);
+  const protoIsVip = signal(false);
+  const protoVipTier = signal<string | null>("vip_pimpinan");
+  const protoOfficerId = signal<string | null>(null);
+  const protoRoomId = signal<string | null>(null);
+  const protoForceConflict = signal(false);
+  const protoParkingSlot = signal("");
+  const protoNotes = signal("");
 
   // Reject modal
   const rejectOpen = signal(false);
@@ -99,14 +122,16 @@ export function ApproverQueuePage(): JSX.Element {
     loading.set(true);
     error.set(null);
     try {
-      const [depts, locs, hostList, settings] = await Promise.all([
+      const [depts, locs, rooms, hostList, settings] = await Promise.all([
         listAgencyDepartments(true),
         listAgencyLocations(true),
+        listAgencyMeetingRooms({ active_only: true }),
         listAgencyHosts(),
         getAgencySettings(),
       ]);
       departments.set(depts);
       locations.set(locs);
+      meetingRooms.set(rooms);
       hosts.set(hostList);
       timezone.set(settings.operating_hours_json?.timezone || "Asia/Jakarta");
       await loadQueue();
@@ -177,6 +202,13 @@ export function ApproverQueuePage(): JSX.Element {
     try {
       const res = await approveAgencyVisit(cur.data.id, {
         location_id: approveLocationId(),
+        meeting_room_id: approveRoomId(),
+        force_room_conflict: approveForceRoomConflict(),
+        is_vip: approveIsVip(),
+        vip_tier: approveIsVip() ? ((approveVipTier() as VipTier) || "vip_pimpinan") : null,
+        protocol_officer_user_id: approveIsVip() ? approveProtocolOfficerId() : null,
+        parking_slot: approveIsVip() ? approveParkingSlot().trim() || null : null,
+        protocol_notes: approveIsVip() ? approveProtocolNotes().trim() || null : null,
         note: approveNote().trim() || null,
       });
       selectedDetail.set(res);
@@ -188,6 +220,37 @@ export function ApproverQueuePage(): JSX.Element {
     } catch (err) {
       modalError.set(
         err instanceof ApiError ? err.firstError() : "Gagal menyetujui kunjungan.",
+      );
+    } finally {
+      actionBusy.set(false);
+    }
+  }
+
+  async function handleSaveProtocol(): Promise<void> {
+    const cur = selectedDetail();
+    if (!cur) return;
+    modalError.set(null);
+    actionBusy.set(true);
+    try {
+      const res = await updateAgencyVisitProtocol(cur.data.id, {
+        is_vip: protoIsVip(),
+        vip_tier: protoIsVip() ? ((protoVipTier() as VipTier) || "vip_pimpinan") : null,
+        protocol_officer_user_id: protoIsVip() ? protoOfficerId() : null,
+        meeting_room_id: protoRoomId(),
+        force_room_conflict: protoForceConflict(),
+        parking_slot: protoIsVip() ? protoParkingSlot().trim() || null : null,
+        protocol_notes: protoIsVip() ? protoNotes().trim() || null : null,
+        notify_priority: protoIsVip(),
+      });
+      selectedDetail.set(res);
+      protocolOpen.set(false);
+      feedback.set(
+        `Protokol VIP & Ruang Rapat untuk ${res.data.visit_code} berhasil diperbarui.`,
+      );
+      await loadQueue();
+    } catch (err) {
+      modalError.set(
+        err instanceof ApiError ? err.firstError() : "Gagal memperbarui protokol VIP.",
       );
     } finally {
       actionBusy.set(false);
@@ -290,6 +353,27 @@ export function ApproverQueuePage(): JSX.Element {
     departments().map((d) => ({ value: d.id, title: `${d.code} — ${d.name}` }));
   const locItems = (): SelectItem[] =>
     locations().map((l) => ({ value: l.id, title: l.name }));
+  const roomMap = () => {
+    const map: Record<string, MeetingRoomView> = {};
+    for (const r of meetingRooms()) map[r.id] = r;
+    return map;
+  };
+  const roomItems = (): SelectItem[] =>
+    meetingRooms().map((r) => ({
+      value: r.id,
+      title: `${r.code} — ${r.name}${r.is_vip_only ? " [VIP]" : ""} (kap. ${r.capacity})`,
+    }));
+  const allHostItems = (): SelectItem[] =>
+    hosts().map((h) => ({
+      value: h.id,
+      title: h.job_title ? `${h.full_name} (${h.job_title})` : h.full_name,
+    }));
+  const vipTierItems: SelectItem[] = [
+    { value: "vvip", title: id.vipTiers.vvip! },
+    { value: "vip_pimpinan", title: id.vipTiers.vip_pimpinan! },
+    { value: "vip_tamu_negara", title: id.vipTiers.vip_tamu_negara! },
+    { value: "vip_mitra", title: id.vipTiers.vip_mitra! },
+  ];
   const delegateHostItems = (): SelectItem[] => {
     const dId = delegateDeptId();
     const list = dId
@@ -491,6 +575,36 @@ export function ApproverQueuePage(): JSX.Element {
                     {selectedDetail()?.data.visitor_phone_masked ?? "-"} · Identitas:{" "}
                     {selectedDetail()?.data.id_doc_number_masked ?? "-"}
                   </Text>
+                  <If when={Boolean(selectedDetail()?.data.meeting_room_id)}>
+                    <Text class="text-xs font-semibold text-[#0f2d52]">
+                      {id.glossary.meetingRoom}:{" "}
+                      {roomMap()[selectedDetail()?.data.meeting_room_id ?? ""]?.name ??
+                        selectedDetail()?.data.meeting_room_id}
+                    </Text>
+                  </If>
+                  <If when={Boolean(selectedDetail()?.data.is_vip)}>
+                    <View class="mt-1 rounded-lg border border-amber-300 bg-amber-50 p-2.5 gap-1">
+                      <View class="flex-row items-center gap-2">
+                        <Badge
+                          label={
+                            id.vipTiers[selectedDetail()?.data.vip_tier ?? "vip_pimpinan"] ??
+                            "VIP"
+                          }
+                          tone="warning"
+                        />
+                        <If when={Boolean(selectedDetail()?.data.parking_slot)}>
+                          <Text class="text-xs font-semibold text-amber-950">
+                            Parkir: {selectedDetail()?.data.parking_slot}
+                          </Text>
+                        </If>
+                      </View>
+                      <If when={Boolean(selectedDetail()?.data.protocol_notes)}>
+                        <Text class="text-xs text-amber-900">
+                          Protokol: {selectedDetail()?.data.protocol_notes}
+                        </Text>
+                      </If>
+                    </View>
+                  </If>
                 </View>
 
                 {/* Attachment Previews */}
@@ -561,8 +675,35 @@ export function ApproverQueuePage(): JSX.Element {
                             locations()[0]?.id ??
                             null,
                         );
+                        approveRoomId.set(selectedDetail()?.data.meeting_room_id ?? null);
+                        approveForceRoomConflict.set(false);
+                        approveIsVip.set(Boolean(selectedDetail()?.data.is_vip));
+                        approveVipTier.set(selectedDetail()?.data.vip_tier ?? "vip_pimpinan");
+                        approveProtocolOfficerId.set(
+                          selectedDetail()?.data.protocol_officer_user_id ?? null,
+                        );
+                        approveParkingSlot.set(selectedDetail()?.data.parking_slot ?? "");
+                        approveProtocolNotes.set(selectedDetail()?.data.protocol_notes ?? "");
                         approveNote.set("");
                         approveOpen.set(true);
+                      }}
+                    />
+                    <AppButton
+                      testID="approver-action-protocol"
+                      label="Ruang & Protokol VIP"
+                      variant="secondary"
+                      size="sm"
+                      onPress={() => {
+                        modalError.set(null);
+                        const d = selectedDetail()?.data;
+                        protoIsVip.set(Boolean(d?.is_vip));
+                        protoVipTier.set(d?.vip_tier ?? "vip_pimpinan");
+                        protoOfficerId.set(d?.protocol_officer_user_id ?? null);
+                        protoRoomId.set(d?.meeting_room_id ?? null);
+                        protoForceConflict.set(false);
+                        protoParkingSlot.set(d?.parking_slot ?? "");
+                        protoNotes.set(d?.protocol_notes ?? "");
+                        protocolOpen.set(true);
                       }}
                     />
                     <AppButton
@@ -676,12 +817,133 @@ export function ApproverQueuePage(): JSX.Element {
             value={approveLocationId()}
             onChange={(v) => approveLocationId.set(v)}
           />
+          <AppSelect
+            label={`${id.glossary.meetingRoom} (${id.common.optionalField})`}
+            cleanable
+            items={roomItems()}
+            value={approveRoomId()}
+            onChange={(v) => approveRoomId.set(v)}
+          />
+          <If when={Boolean(approveRoomId())}>
+            <AppSwitch
+              checked={approveForceRoomConflict()}
+              label="Izinkan meski jadwal Ruang Rapat beririsan (Force)"
+              onChange={(v) => approveForceRoomConflict.set(v)}
+            />
+          </If>
+          <AppSwitch
+            checked={approveIsVip()}
+            label="Tandai sebagai Tamu VIP & Aktifkan Protokol Prioritas"
+            onChange={(v) => approveIsVip.set(v)}
+          />
+          <If when={approveIsVip()}>
+            <AppSelect
+              label="Tingkat VIP"
+              items={vipTierItems}
+              value={approveVipTier()}
+              onChange={(v) => approveVipTier.set(v)}
+            />
+            <AppSelect
+              label="Petugas Protokol"
+              cleanable
+              items={allHostItems()}
+              value={approveProtocolOfficerId()}
+              onChange={(v) => approveProtocolOfficerId.set(v)}
+            />
+            <AppInput
+              label="Slot Parkir VIP"
+              value={approveParkingSlot()}
+              placeholder="Contoh: VIP-01 Depan Lobi"
+              onChange={(v) => approveParkingSlot.set(v)}
+            />
+            <AppInput
+              label="Catatan Protokol & Pengamanan"
+              multiline
+              value={approveProtocolNotes()}
+              onChange={(v) => approveProtocolNotes.set(v)}
+            />
+          </If>
           <AppInput
             label="Catatan Persetujuan (Opsional)"
             multiline
             value={approveNote()}
             onChange={(v) => approveNote.set(v)}
           />
+        </ModalDialog>
+
+        {/* Protocol / Room Modal */}
+        <ModalDialog
+          open={protocolOpen()}
+          title="Pengaturan Ruang Rapat & Protokol Tamu VIP"
+          onClose={() => protocolOpen.set(false)}
+          footer={
+            <>
+              <AppButton
+                label={id.common.cancel}
+                variant="secondary"
+                onPress={() => protocolOpen.set(false)}
+              />
+              <AppButton
+                testID="approver-save-protocol-btn"
+                label="Simpan Protokol & Kirim Notifikasi"
+                variant="primary"
+                busy={actionBusy()}
+                onPress={() => void handleSaveProtocol()}
+              />
+            </>
+          }
+        >
+          <If when={Boolean(modalError())}>
+            <AlertBanner tone="danger" message={modalError() ?? ""} />
+          </If>
+          <AppSelect
+            testID="approver-proto-room-select"
+            label={id.glossary.meetingRoom}
+            cleanable
+            items={roomItems()}
+            value={protoRoomId()}
+            onChange={(v) => protoRoomId.set(v)}
+          />
+          <AppSwitch
+            checked={protoForceConflict()}
+            label="Izinkan alokasi ruang jika ada bentrok jadwal"
+            onChange={(v) => protoForceConflict.set(v)}
+          />
+          <AppSwitch
+            testID="approver-proto-vip-switch"
+            checked={protoIsVip()}
+            label="Status Tamu VIP (Notifikasi Prioritas ke Resepsionis & Protokol)"
+            onChange={(v) => protoIsVip.set(v)}
+          />
+          <If when={protoIsVip()}>
+            <AppSelect
+              label="Kategori VIP"
+              items={vipTierItems}
+              value={protoVipTier()}
+              onChange={(v) => protoVipTier.set(v)}
+            />
+            <AppSelect
+              label="Petugas Protokol"
+              cleanable
+              items={allHostItems()}
+              value={protoOfficerId()}
+              onChange={(v) => protoOfficerId.set(v)}
+            />
+            <AppInput
+              testID="approver-proto-parking-input"
+              label="Slot Parkir Khusus"
+              value={protoParkingSlot()}
+              placeholder="Contoh: VIP-01"
+              onChange={(v) => protoParkingSlot.set(v)}
+            />
+            <AppInput
+              testID="approver-proto-notes-input"
+              label="Catatan Protokol & Pengamanan"
+              multiline
+              value={protoNotes()}
+              onChange={(v) => protoNotes.set(v)}
+            />
+          </If>
         </ModalDialog>
 
         {/* Reject Modal */}

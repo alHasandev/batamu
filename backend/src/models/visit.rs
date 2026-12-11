@@ -5,7 +5,7 @@ use laravel::str::Uuid;
 use laravel::time::{Timestamp, ToSpan};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Agency, Department, Location, User, UserRole, VisitEvent, VisitMember};
+use crate::models::{Agency, Department, Location, MeetingRoom, User, UserRole, VisitEvent, VisitMember};
 use crate::services::pii;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
@@ -46,12 +46,22 @@ pub enum IdDocType {
     Lainnya,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum)]
+#[serde(rename_all = "snake_case")]
+pub enum VipTier {
+    Vvip,
+    VipPimpinan,
+    VipTamuNegara,
+    VipMitra,
+}
+
 #[model]
 pub struct Visit {
     pub id: Uuid,
     pub agency_id: Uuid,
     pub department_id: Uuid,
     pub location_id: Option<Uuid>,
+    pub meeting_room_id: Option<Uuid>,
     pub host_user_id: Option<Uuid>,
     pub visit_code: String,
     #[serde(skip)]
@@ -59,6 +69,13 @@ pub struct Visit {
     pub visit_kind: VisitKind,
     pub party_type: PartyType,
     pub status: VisitStatus,
+    #[default]
+    pub is_vip: bool,
+    pub vip_tier: Option<VipTier>,
+    pub protocol_officer_user_id: Option<Uuid>,
+    pub protocol_notes: Option<String>,
+    pub parking_slot: Option<String>,
+    pub vip_priority_notified_at: Option<Timestamp>,
     pub visitor_name: String,
     pub visitor_origin: Option<String>,
     #[serde(skip)]
@@ -95,8 +112,12 @@ pub struct Visit {
     pub department: BelongsTo<Department>,
     #[belongs_to]
     pub location: BelongsTo<Option<Location>>,
+    #[belongs_to]
+    pub meeting_room: BelongsTo<Option<MeetingRoom>>,
     #[belongs_to(foreign_key = "host_user_id")]
     pub host: BelongsTo<Option<User>>,
+    #[belongs_to(foreign_key = "protocol_officer_user_id")]
+    pub protocol_officer: BelongsTo<Option<User>>,
     #[has_many]
     pub members: HasMany<VisitMember>,
     #[has_many]
@@ -210,12 +231,19 @@ impl VisitFactory {
             agency: Agency::factory(),
             department: Department::factory(),
             location_id: None::<Uuid>,
+            meeting_room_id: None::<Uuid>,
             host_user_id: None::<Uuid>,
             visit_code: format!("VST-{}", fake.unique().alphanumeric(8).to_uppercase()),
             tracking_token_hash: Some(pii::hash_tracking_token(&tracking_token)),
             visit_kind: VisitKind::Scheduled,
             party_type: PartyType::Individual,
             status: VisitStatus::Submitted,
+            is_vip: false,
+            vip_tier: None::<VipTier>,
+            protocol_officer_user_id: None::<Uuid>,
+            protocol_notes: None::<String>,
+            parking_slot: None::<String>,
+            vip_priority_notified_at: None::<Timestamp>,
             visitor_name: fake.name(),
             visitor_origin: Some(fake.company()),
             visitor_phone_enc: Some(cipher.encrypt_str(phone).expect("encrypt phone")),

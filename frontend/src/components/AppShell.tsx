@@ -129,6 +129,11 @@ function notificationSummary(item: NotificationView): {
         title: `Kunjungan Dibatalkan ${code}`,
         body: `${visitor} membatalkan permohonan kunjungan.`,
       };
+    case "visit.vip_alert":
+      return {
+        title: `PRIORITAS VIP ${code}`,
+        body: `${visitor} berstatus Tamu VIP${typeof p.meeting_room_name === "string" && p.meeting_room_name ? ` · Ruang: ${p.meeting_room_name}` : ""}${typeof p.parking_slot === "string" && p.parking_slot ? ` · Parkir: ${p.parking_slot}` : ""}.`,
+      };
     default:
       return {
         title: item.template,

@@ -10,8 +10,8 @@ use serde_json::json;
 use crate::actions::notifications::{dispatch_email_jobs, notify_walk_in_arrived};
 use crate::domain::visit_state::{self, VisitTransition};
 use crate::models::{
-    Agency, Department, IdDocType, Location, PartyType, User, UserRole, Visit, VisitEvent, VisitKind, VisitMember,
-    VisitStatus,
+    Agency, Department, IdDocType, Location, MeetingRoom, PartyType, User, UserRole, Visit, VisitEvent, VisitKind,
+    VisitMember, VisitStatus,
 };
 use crate::services::pii::{self, PiiCipher};
 use crate::services::storage::{AttachmentKind, store_visit_attachment, validate_uploaded_file};
@@ -256,6 +256,57 @@ pub async fn ensure_host_in_agency(agency_id: Uuid, host_user_id: Uuid) -> larav
     Ok(host)
 }
 
+pub async fn ensure_meeting_room_in_agency(
+    agency_id: Uuid,
+    meeting_room_id: Uuid,
+    allow_vip_only: bool,
+) -> laravel::Result<MeetingRoom> {
+    let Some(room) = MeetingRoom::query()
+        .filter(
+            MeetingRoom::id.eq(meeting_room_id)
+                & MeetingRoom::agency_id.eq(agency_id)
+                & MeetingRoom::is_active.eq(true),
+        )
+        .first()
+        .await?
+    else {
+        return Err(InvalidInput::new()
+            .with(
+                "meeting_room_id",
+                "Ruang Rapat tidak ditemukan atau tidak aktif pada OPD ini.",
+            )
+            .into());
+    };
+
+    if !allow_vip_only && room.is_vip_only {
+        return Err(InvalidInput::new()
+            .with(
+                "meeting_room_id",
+                "Ruang Rapat ini khusus protokol VIP dan ditetapkan oleh TU / Admin OPD.",
+            )
+            .into());
+    }
+
+    Ok(room)
+}
+
+pub async fn ensure_protocol_officer_in_agency(agency_id: Uuid, user_id: Uuid) -> laravel::Result<User> {
+    let Some(officer) = User::query()
+        .filter(User::id.eq(user_id) & User::agency_id.eq(Some(agency_id)) & User::is_active.eq(true))
+        .first()
+        .await?
+    else {
+        return Err(InvalidInput::new()
+            .with(
+                "protocol_officer_user_id",
+                "Petugas Protokol tidak ditemukan atau tidak aktif pada OPD ini.",
+            )
+            .into());
+    };
+
+    Ok(officer)
+}
+
 pub async fn record_visit_event(
     visit_id: Uuid,
     agency_id: Uuid,
@@ -363,12 +414,19 @@ pub async fn create_walk_in_visit(
             agency_id,
             department_id,
             location_id,
+            meeting_room_id: None::<Uuid>,
             host_user_id,
             visit_code: visit_code.clone(),
             tracking_token_hash: None::<String>,
             visit_kind: VisitKind::WalkIn,
             party_type,
             status: VisitStatus::CheckedIn,
+            is_vip: false,
+            vip_tier: None::<crate::models::VipTier>,
+            protocol_officer_user_id: None::<Uuid>,
+            protocol_notes: None::<String>,
+            parking_slot: None::<String>,
+            vip_priority_notified_at: None::<laravel::time::Timestamp>,
             visitor_name,
             visitor_origin,
             visitor_phone_enc: pii_fields.visitor_phone_enc,

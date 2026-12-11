@@ -11,6 +11,7 @@ import {
   listAgencyDepartments,
   listAgencyHosts,
   listAgencyLocations,
+  listAgencyMeetingRooms,
   listAgencyVisits,
   openExternalUrl,
 } from "../api/client";
@@ -20,6 +21,7 @@ import type {
   AgencyVisitView,
   DepartmentView,
   LocationView,
+  MeetingRoomView,
 } from "../api/types";
 import {
   AlertBanner,
@@ -27,6 +29,7 @@ import {
   AppCheckbox,
   AppInput,
   AppSelect,
+  AppSwitch,
   Badge,
   Card,
   EmptyState,
@@ -55,6 +58,7 @@ export function ReceptionistPage(): JSX.Element {
   const visits = signal<AgencyVisitView[]>([]);
   const departments = signal<DepartmentView[]>([]);
   const locations = signal<LocationView[]>([]);
+  const meetingRooms = signal<MeetingRoomView[]>([]);
   const hosts = signal<AgencyHostOption[]>([]);
   const loading = signal(false);
   const error = signal<string | null>(null);
@@ -65,6 +69,7 @@ export function ReceptionistPage(): JSX.Element {
   const dateFilter = signal(todayIsoDate());
   const statusTab = signal<string>("all");
   const locationFilter = signal<string | null>(null);
+  const vipOnlyFilter = signal(false);
   let scannerInputRef: { focus: () => void; blur: () => void } | null = null;
 
   // Check-in Modal
@@ -104,13 +109,15 @@ export function ReceptionistPage(): JSX.Element {
     loading.set(true);
     error.set(null);
     try {
-      const [depts, locs, hostList] = await Promise.all([
+      const [depts, locs, rooms, hostList] = await Promise.all([
         listAgencyDepartments(true),
         listAgencyLocations(true),
+        listAgencyMeetingRooms({ active_only: true }),
         listAgencyHosts(),
       ]);
       departments.set(depts);
       locations.set(locs);
+      meetingRooms.set(rooms);
       hosts.set(hostList);
       if (!walkInDeptId() && depts[0]) walkInDeptId.set(depts[0].id);
       if (!walkInLocId() && locs[0]) walkInLocId.set(locs[0].id);
@@ -130,6 +137,7 @@ export function ReceptionistPage(): JSX.Element {
         date: dateFilter().trim() || undefined,
         status: statusTab() === "all" ? undefined : statusTab(),
         location_id: locationFilter(),
+        is_vip: vipOnlyFilter() ? true : undefined,
         limit: 100,
       });
       visits.set(list);
@@ -316,6 +324,16 @@ export function ReceptionistPage(): JSX.Element {
     for (const d of departments()) map[d.id] = `${d.code} — ${d.name}`;
     return map;
   };
+  const roomMap = () => {
+    const map: Record<string, MeetingRoomView> = {};
+    for (const r of meetingRooms()) map[r.id] = r;
+    return map;
+  };
+  const hostMap = () => {
+    const map: Record<string, AgencyHostOption> = {};
+    for (const h of hosts()) map[h.id] = h;
+    return map;
+  };
   const locItems = (): SelectItem[] =>
     locations().map((l) => ({ value: l.id, title: l.name }));
   const deptItems = (): SelectItem[] =>
@@ -439,6 +457,14 @@ export function ReceptionistPage(): JSX.Element {
                 }}
                 class="w-[180px]"
               />
+              <AppSwitch
+                checked={vipOnlyFilter()}
+                label="Khusus Tamu VIP"
+                onChange={(v) => {
+                  vipOnlyFilter.set(v);
+                  void loadVisitsList();
+                }}
+              />
               <AppButton
                 label={id.common.refresh}
                 variant="secondary"
@@ -480,6 +506,12 @@ export function ReceptionistPage(): JSX.Element {
                           {visit().visit_code}
                         </Text>
                         <VisitStatusBadge status={visit().status} />
+                        <If when={visit().is_vip}>
+                          <Badge
+                            label={id.vipTiers[visit().vip_tier ?? "vip_pimpinan"] ?? "VIP"}
+                            tone="warning"
+                          />
+                        </If>
                         <Badge
                           label={
                             id.visitKinds[visit().visit_kind] ??
@@ -512,7 +544,20 @@ export function ReceptionistPage(): JSX.Element {
                           visit().scheduled_start_at,
                           visit().scheduled_end_at,
                         )}
+                        {visit().meeting_room_id
+                          ? ` · Ruang: ${roomMap()[visit().meeting_room_id!]?.name ?? "Ruang Rapat"}`
+                          : ""}
                       </Text>
+                      <If when={visit().is_vip}>
+                        <Text class="text-xs font-semibold text-amber-800">
+                          Protokol VIP
+                          {visit().protocol_officer_user_id
+                            ? ` · Petugas: ${hostMap()[visit().protocol_officer_user_id!]?.full_name ?? "-"}`
+                            : ""}
+                          {visit().parking_slot ? ` · Parkir: ${visit().parking_slot}` : ""}
+                          {visit().protocol_notes ? ` · ${visit().protocol_notes}` : ""}
+                        </Text>
+                      </If>
                     </View>
 
                     <View class="flex-row flex-wrap items-center gap-2">

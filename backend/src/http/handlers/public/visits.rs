@@ -12,10 +12,10 @@ use serde_json::json;
 use crate::actions::notifications::{dispatch_email_jobs, notify_visit_submitted};
 use crate::actions::visits::{
     CURRENT_PRIVACY_POLICY_VERSION, VisitMemberInput, encrypt_and_mask_pii, ensure_department_in_agency,
-    ensure_host_in_agency, ensure_location_in_agency, generate_unique_visit_code, parse_members_input,
-    record_visit_event, validate_id_doc_pair,
+    ensure_host_in_agency, ensure_location_in_agency, ensure_meeting_room_in_agency, generate_unique_visit_code,
+    parse_members_input, record_visit_event, validate_id_doc_pair,
 };
-use crate::domain::schedule::{ScheduleWarning, evaluate_schedule_warnings};
+use crate::domain::schedule::{ScheduleWarning, evaluate_room_schedule_warnings, evaluate_schedule_warnings};
 use crate::http::handlers::public::{
     PublicVisitDetailResponse, PublicVisitMemberView, PublicVisitView, build_public_visit_detail,
     load_public_visit_by_token,
@@ -30,6 +30,7 @@ pub struct StorePublicVisitInput {
     #[validate(required)]
     pub department_id: Uuid,
     pub location_id: Option<Uuid>,
+    pub meeting_room_id: Option<Uuid>,
     pub host_user_id: Option<Uuid>,
     #[validate(required)]
     pub party_type: PartyType,
@@ -147,11 +148,27 @@ pub async fn store(
     if let Some(loc_id) = form.location_id {
         ensure_location_in_agency(agency.id, loc_id).await?;
     }
+    let selected_room = if let Some(room_id) = form.meeting_room_id {
+        let room = ensure_meeting_room_in_agency(agency.id, room_id, false).await?;
+        if let Some(loc_id) = form.location_id
+            && loc_id != room.location_id
+        {
+            return Err(InvalidInput::new()
+                .with(
+                    "meeting_room_id",
+                    "Ruang Rapat yang dipilih tidak berada pada Lokasi yang dipilih.",
+                )
+                .into());
+        }
+        Some(room)
+    } else {
+        None
+    };
     if let Some(host_id) = form.host_user_id {
         ensure_host_in_agency(agency.id, host_id).await?;
     }
 
-    let warnings = evaluate_schedule_warnings(
+    let mut warnings = evaluate_schedule_warnings(
         &agency,
         form.host_user_id,
         form.scheduled_start_at,
@@ -159,6 +176,19 @@ pub async fn store(
         None,
     )
     .await?;
+
+    if let Some(ref room) = selected_room {
+        let mut room_warnings = evaluate_room_schedule_warnings(
+            agency.id,
+            room,
+            planned_guest_count,
+            form.scheduled_start_at,
+            form.scheduled_end_at,
+            None,
+        )
+        .await?;
+        warnings.append(&mut room_warnings);
+    }
 
     let pii_fields = encrypt_and_mask_pii(form.visitor_phone.as_deref(), form.id_doc_number.as_deref())?;
     let visit_code = generate_unique_visit_code().await?;
@@ -168,7 +198,10 @@ pub async fn store(
 
     let agency_id = agency.id;
     let department_id = form.department_id;
-    let location_id = form.location_id;
+    let location_id = form
+        .location_id
+        .or_else(|| selected_room.as_ref().map(|r| r.location_id));
+    let meeting_room_id = selected_room.as_ref().map(|r| r.id);
     let host_user_id = form.host_user_id;
     let party_type = form.party_type;
     let visitor_name = form.visitor_name.trim().to_owned();
@@ -199,12 +232,19 @@ pub async fn store(
             agency_id,
             department_id,
             location_id,
+            meeting_room_id,
             host_user_id,
             visit_code: visit_code.clone(),
             tracking_token_hash: Some(tracking_token_hash),
             visit_kind: VisitKind::Scheduled,
             party_type,
             status: VisitStatus::Submitted,
+            is_vip: false,
+            vip_tier: None::<crate::models::VipTier>,
+            protocol_officer_user_id: None::<Uuid>,
+            protocol_notes: None::<String>,
+            parking_slot: None::<String>,
+            vip_priority_notified_at: None::<Timestamp>,
             visitor_name,
             visitor_origin,
             visitor_phone_enc: pii_fields.visitor_phone_enc,
