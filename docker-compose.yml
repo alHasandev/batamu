@@ -33,6 +33,14 @@ x-backend-env: &backend-env
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@portal-tamu.local}
   MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Portal Tamu Digital}
   WHATSAPP_DRIVER: ${WHATSAPP_DRIVER:-stub}
+  SSO_BP_ENABLED: ${SSO_BP_ENABLED:-false}
+  SSO_BP_PROVIDER_NAME: ${SSO_BP_PROVIDER_NAME:-Banjarmasin Pintar}
+  SSO_BP_ISSUER_URL: ${SSO_BP_ISSUER_URL:-}
+  SSO_BP_CLIENT_ID: ${SSO_BP_CLIENT_ID:-}
+  SSO_BP_CLIENT_SECRET: ${SSO_BP_CLIENT_SECRET:-}
+  SSO_BP_REDIRECT_URI: ${SSO_BP_REDIRECT_URI:-http://localhost:8080/api/v1/auth/sso/banjarmasin-pintar/callback}
+  SSO_BP_SCOPES: ${SSO_BP_SCOPES:-openid profile email}
+  SSO_BP_ALLOW_GUEST_AUTOFILL: ${SSO_BP_ALLOW_GUEST_AUTOFILL:-true}
 
 services:
   postgres:

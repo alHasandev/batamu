@@ -1,5 +1,7 @@
 import { openUrl, platform, UrlScheme } from "nsh";
 
+import { getConfiguredApiBaseUrl, isNativePlatform } from "../platform/serverConfig";
+
 import type {
   AgencyHostOption,
   AgencyIkmReport,
@@ -48,6 +50,13 @@ export const DEFAULT_API_BASE_URL = "http://localhost:8000/api/v1";
 const NSH_DEV_PORTS = new Set(["8789", "8790", "5173", "4173", "3000"]);
 
 export function resolveApiBaseUrl(): string {
+  const configured = getConfiguredApiBaseUrl();
+  if (configured) {
+    return configured;
+  }
+  if (isNativePlatform()) {
+    return DEFAULT_API_BASE_URL;
+  }
   try {
     const raw = UrlScheme.url();
     if (!raw || (!raw.startsWith("http://") && !raw.startsWith("https://"))) {

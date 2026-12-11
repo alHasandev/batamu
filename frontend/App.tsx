@@ -1,4 +1,4 @@
-import { mount, Text, untracked, View } from "nsh";
+import { cleanup, mount, Text, untracked, View } from "nsh";
 import { Head } from "nsh/web";
 
 import { AlertBanner, AppButton, AppShellFallback } from "./src/components/AppHelpers";
@@ -13,6 +13,11 @@ import { ParentPortalPage } from "./src/pages/ParentPortalPage";
 import { PublicDirectoryPage } from "./src/pages/PublicDirectoryPage";
 import { ReceptionistPage } from "./src/pages/ReceptionistPage";
 import { TrackingTicketPage } from "./src/pages/TrackingTicketPage";
+import { setupNativeBridge } from "./src/platform/nativeBridge";
+import {
+  initServerConfig,
+  serverSettingsModalOpen,
+} from "./src/platform/serverConfig";
 import { currentRoute, initRouterListener, navigateTo } from "./src/router";
 import { authReady, bootstrapSession, currentUser } from "./src/state/session";
 
@@ -43,7 +48,14 @@ function pageTitleForRoute(): string {
 export function App() {
   untracked(() => {
     initRouterListener();
-    void bootstrapSession();
+    const stopNativeBridge = setupNativeBridge({
+      onOpenServerSettings: () => serverSettingsModalOpen.set(true),
+      onNavigate: (target) => navigateTo(target),
+    });
+    cleanup(stopNativeBridge);
+    void initServerConfig().finally(() => {
+      void bootstrapSession();
+    });
   });
 
   const route = () => currentRoute();

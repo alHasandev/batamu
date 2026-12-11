@@ -80,20 +80,36 @@ Perintah `./backend db:seed --force` (atau otomatis saat `SEED_DEMO=true`) mengi
 
 ---
 
-## 4. Ringkasan Verifikasi (Test Suites, Packaging & E2E Docker Compose)
+## 4. Pembaruan Fase 2 (IKM, Ruang Rapat & VIP, SSO Banjarmasin Pintar, dan Build Native)
 
-Seluruh pemeriksaan berikut lulus setelah perubahan kode/konfigurasi terakhir:
+Setelah baseline MVP Fase 1 di-commit, fitur Fase 2 berikut telah dibangun dan diintegrasikan:
+
+1. **Survei Kepuasan Masyarakat / IKM (PermenPANRB No. 14/2017)**:
+   - Tabel `visit_surveys` (`backend/database/migrations/2026_12_11_000004_create_visit_surveys_table.rs`) dan kalkulator domain (`backend/src/domain/ikm.rs`) untuk 9 unsur pelayanan (`u1_persyaratan` s.d. `u9_sarana` skala 1–4), NRR tertimbang, Nilai IKM (25–100), dan mutu pelayanan (**A** Sangat Baik / **B** Baik / **C** Kurang Baik / **D** Tidak Baik).
+   - Formulir survei publik di halaman pelacakan tiket pasca `checked_out` / `auto_closed_unreported` (`POST /api/v1/public/visits/:code/survey`), plus agregat laporan OPD & Portal Induk (`GET /api/v1/agency/reports/ikm`, `GET /api/v1/parent/reports/ikm`).
+2. **Manajemen Ruang Rapat & Protokol Tamu VIP**:
+   - Tabel `meeting_rooms` & kolom protokol VIP pada `visits` (`2026_12_11_000005_add_meeting_rooms_and_vip_protocol.rs`), CRUD Ruang Rapat OPD (`GET/POST/PUT/DELETE /api/v1/agency/meeting-rooms`), deteksi bentrok jadwal/kapasitas ruangan di `backend/src/domain/schedule.rs`, dan penandaan protokol VIP (`PATCH /api/v1/agency/visits/:id/protocol`) disertai notifikasi prioritas ke resepsionis lobi.
+3. **Integrasi SSO Banjarmasin Pintar (OAuth 2.0 / OIDC PKCE)**:
+   - Kolom tertaut `sso_provider` / `sso_subject` pada `users` (`2026_12_11_000006_add_sso_fields_to_users.rs`), klien PKCE S256 & OIDC discovery (`backend/src/services/sso.rs`), serta handler `/api/v1/auth/sso/providers`, `/api/v1/auth/sso/banjarmasin-pintar/redirect`, `/api/v1/auth/sso/banjarmasin-pintar/callback`, dan `/api/v1/public/sso/autofill-consume`.
+   - Pegawai/ASN di-auto-link berdasarkan `NIP` / email dengan login lokal tetap tersedia, sedangkan tamu publik opsional dapat mengisi formulir otomatis via tiket satu kali (`sso_autofill`) tanpa mewajibkan akun.
+4. **Build Native Desktop & Konfigurasi Android/Windows/Linux**:
+   - Konfigurasi `frontend/nsh.json` (`version: 0.2.0`, `build: 2`, `schemes: ["portaltamu"]`), modul `frontend/src/platform/serverConfig.ts` & `nativeBridge.ts`, modal **Pengaturan Server Backend API** (`ServerSettingsModal.tsx`) pada header & Mode Kiosk, workflow CI [`.github/workflows/native-release.yml`](.github/workflows/native-release.yml), serta panduan lengkap di [docs/NATIVE_BUILD.md](docs/NATIVE_BUILD.md).
+   - *Catatan*: `WhatsAppDriver` sengaja tetap dipertahankan sebagai `stub`.
+
+---
+
+## 5. Ringkasan Verifikasi (Test Suites, Packaging & Riwayat E2E)
+
+Seluruh pemeriksaan kode & paket berikut lulus setelah perubahan kode terakhir:
 
 1. **Backend Rust (`backend/`)**:
    - `cargo fmt --manifest-path backend/Cargo.toml --check`: lulus (`exit 0`).
    - `cargo clippy --manifest-path backend/Cargo.toml --offline --all-targets -- -D warnings`: lulus (`0` warning).
-   - `cargo test --manifest-path backend/Cargo.toml --offline`: **49 lulus, 0 gagal** (`10` unit test di `src/lib.rs` + `39` integration test di 13 suite: `admin_and_parent_crud` 3, `api` 2, `auth` 5, `crypto_pii` 5, `kiosk` 2, `notifications_and_mail` 4, `public_visits` 4, `rbac_isolation` 3, `reports_and_exports` 3, `scheduler_uupdp` 3, `seeder_demo` 2, `storage_s3` 1, `visit_lifecycle` 2).
+   - `cargo test --manifest-path backend/Cargo.toml --offline`: **59 lulus, 0 gagal** (`13` unit test di `src/lib.rs` + `46` integration test di 16 suite: `admin_and_parent_crud` 3, `api` 2, `auth` 5, `crypto_pii` 5, `ikm_surveys` 2, `kiosk` 2, `meeting_rooms_and_vip` 2, `notifications_and_mail` 4, `public_visits` 4, `rbac_isolation` 3, `reports_and_exports` 3, `scheduler_uupdp` 3, `seeder_demo` 2, `sso_banjarmasin_pintar` 3, `storage_s3` 1, `visit_lifecycle` 2).
 2. **Frontend NSH (`frontend/`)**:
    - `nsh check`: lulus (`exit 0`).
-   - `nsh test`: **6 passed, 0 failed** (`App.test.tsx`).
-   - `nsh package --target web`: menghasilkan `frontend/.nsh/out/Portal Tamu Digital` (**6.4 MB**).
-3. **End-to-End Docker Compose Live (`:8080`, `:8000`, `:8025`, External S3 test endpoint `:9000`)**:
-   - seluruh 7 layanan (`postgres`, `rustfs` profil `local-s3`, `mailpit`, `backend`, `worker`, `scheduler`, `caddy`) berstatus `Up` / `healthy`;
-   - `docker compose exec -T backend ./backend db:seed --force` terbukti idempoten (`13.8ms`);
-   - verifikasi alur penuh via Caddy `:8080` (`e2e_verify.py`): SPA *deep links* & aset `/facades/*`, proxy `/api/*`, pengajuan kunjungan rombongan multipart (PDF + PNG ke S3), isolasi lintas OPD (`404` & `403`), approval + tiket QR SVG/PNG, check-in/check-out resepsionis, Kiosk unlock/lock, unggah logo OPD, `unmask-pii` ber-Audit Log, ekspor CSV/XLSX/PDF, agregat Portal Induk tanpa PII mentah, dan pengiriman email asinkron oleh `worker` ke Mailpit `:8025`;
-   - verifikasi render nyata di browser WebView pada `/`, `/opd/diskominfo`, `/lacak/VST-20261211-DKI001?token=demo-token-diskominfo-approved-001`, `/kiosk`, dan `/masuk` lulus tanpa galat konsol ataupun gagal muat aset.
+   - `nsh test`: **10 passed, 0 failed** (`App.test.tsx`).
+   - `nsh package --target web`: menghasilkan `frontend/.nsh/out/Portal Tamu Digital` (**6.5 MB** laporan bundler).
+   - `nsh package --target macos`: menghasilkan aplikasi Desktop `frontend/.nsh/out/Portal Tamu Digital.app` (**18 MB** di disk).
+3. **Riwayat Verifikasi End-to-End Docker Compose (Baseline Fase 1 MVP, `:8080`, `:8000`, `:8025`, External S3 `:9000`)**:
+   - Sebelum pembaruan Fase 2, seluruh 7 layanan (`postgres`, `rustfs` profil `local-s3`, `mailpit`, `backend`, `worker`, `scheduler`, `caddy`) telah terverifikasi `Up` / `healthy`, `db:seed --force` idempoten, serta alur penuh E2E Caddy `:8080` dan render browser (`/`, `/opd/diskominfo`, `/lacak/VST-20261211-DKI001?token=demo-token-diskominfo-approved-001`, `/kiosk`, `/masuk`) lulus tanpa galat konsol ataupun gagal muat aset. *(Rebuild kontainer Docker untuk skema/fitur Fase 2 dapat dijalankan ulang dengan `docker compose up -d --build` sebelum rilis).*

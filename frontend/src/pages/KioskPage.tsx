@@ -35,6 +35,8 @@ import {
   pickVisitorPhotoFile,
   type PickedUploadResult,
 } from "../platform/scanner";
+import { isNativePlatform } from "../platform/serverConfig";
+import { openServerSettingsModal } from "../components/ServerSettingsModal";
 
 type KioskScreen = "menu" | "walk_in" | "scan" | "confirmation";
 
@@ -331,9 +333,20 @@ export function KioskPage(): JSX.Element {
         <Card class="max-w-[640px] w-full self-center">
           <View class="flex-row items-center justify-between gap-2">
             <Badge label={id.kiosk.lockedBadge} tone="warning" />
-            <Text class="text-xs font-semibold text-slate-500">
-              {id.kiosk.title}
-            </Text>
+            <View class="flex-row items-center gap-2">
+              <If when={isNativePlatform()}>
+                <AppButton
+                  testID="kiosk-server-settings-btn"
+                  label="Pengaturan Server"
+                  size="sm"
+                  variant="ghost"
+                  onPress={openServerSettingsModal}
+                />
+              </If>
+              <Text class="text-xs font-semibold text-slate-500">
+                {id.kiosk.title}
+              </Text>
+            </View>
           </View>
           <SectionHeader
             title={id.kiosk.unlockHeading}

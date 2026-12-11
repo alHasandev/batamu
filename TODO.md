@@ -79,9 +79,9 @@ Checklist ini melacak seluruh progres pembangunan dari prasyarat toolchain, Mile
 
 ---
 
-## Backlog Fase 2 (Di Luar Cakupan Fase 1)
-- [ ] Aktivasi `WhatsAppDriver` (Fonnte / Wablas / WhatsApp Cloud API)
-- [ ] Survei Kepuasan Masyarakat / IKM pasca check-out
-- [ ] Integrasi SSO / OIDC Pemda (Keycloak / NIP SSO)
-- [ ] Build Native Tablet Kiosk (Android/iOS via NSH + kamera `nsh-extra`)
-- [ ] Manajemen Ruang Rapat & Protokol Tamu VIP
+## Backlog Fase 2
+- [ ] Aktivasi `WhatsAppDriver` (Fonnte / Wablas / WhatsApp Cloud API) — *sengaja ditunda*
+- [x] Survei Kepuasan Masyarakat / IKM pasca check-out (PermenPANRB No. 14 Tahun 2017: 9 unsur U1–U9, NRR, nilai IKM 25–100, mutu pelayanan A/B/C/D)
+- [x] Integrasi SSO / OIDC Banjarmasin Pintar (OAuth 2.0 + OIDC PKCE untuk Pegawai/ASN + auto-link NIP/email & isi otomatis tamu publik opsional)
+- [x] Build Native Desktop & Tablet Kiosk (Web, macOS `.app`, konfigurasi Android/Windows/Linux, Pengaturan Server runtime, `portaltamu://` deep-link SSO, serta panduan CI & Lock Task Kiosk)
+- [x] Manajemen Ruang Rapat & Protokol Tamu VIP (CRUD Ruang Rapat per Lokasi, deteksi bentrok jadwal & kapasitas, serta penandaan Tamu VIP & notifikasi prioritas resepsionis)

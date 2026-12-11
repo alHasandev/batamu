@@ -1,0 +1,123 @@
+name: Native & Web Release Build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  check-and-test:
+    name: Frontend Typecheck & Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install NSH CLI
+        run: |
+          if ! command -v nsh >/dev/null 2>&1; then
+            echo "Pasang biner NSH CLI pada runner atau self-hosted runner sebelum tahap ini."
+            exit 1
+          fi
+      - name: Run nsh check & nsh test
+        working-directory: frontend
+        run: |
+          nsh check
+          nsh test
+
+  package-web:
+    name: Package Web Bundle
+    needs: check-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Web Bundle
+        working-directory: frontend
+        run: nsh package --target web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-tamu-digital-web
+          path: frontend/.nsh/out/
+
+  package-macos:
+    name: Package macOS Desktop (.app)
+    needs: check-and-test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build macOS Application
+        working-directory: frontend
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+        run: |
+          if [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+            nsh package --target macos --sign "$MACOS_SIGNING_IDENTITY"
+          else
+            nsh package --target macos
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-tamu-digital-macos
+          path: frontend/.nsh/out/
+
+  package-android:
+    name: Package Android APK
+    needs: check-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Build Android APK
+        working-directory: frontend
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
+            nsh package --target android --format apk --keystore "${RUNNER_TEMP}/release.keystore"
+            rm -f "${RUNNER_TEMP}/release.keystore"
+          else
+            nsh package --target android --format apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-tamu-digital-android
+          path: frontend/.nsh/out/
+
+  package-windows:
+    name: Package Windows Desktop
+    needs: check-and-test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Windows Package
+        working-directory: frontend
+        shell: pwsh
+        run: nsh package --target windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-tamu-digital-windows
+          path: frontend/.nsh/out/
+
+  package-linux:
+    name: Package Linux Desktop
+    needs: check-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux Desktop Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libx11-dev libxkbcommon-dev libfontconfig1-dev libgtk-3-dev
+      - name: Build Linux Package
+        working-directory: frontend
+        run: nsh package --target linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portal-tamu-digital-linux
+          path: frontend/.nsh/out/

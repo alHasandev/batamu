@@ -10,8 +10,13 @@ import {
 import type { NotificationView } from "../api/types";
 import { id } from "../i18n/id";
 import { formatDateTimeId } from "../platform/format";
+import { isNativePlatform } from "../platform/serverConfig";
 import { currentRoute, navigateTo } from "../router";
 import { currentUser, performLogout } from "../state/session";
+import {
+  openServerSettingsModal,
+  ServerSettingsModal,
+} from "./ServerSettingsModal";
 import {
   AlertBanner,
   AppButton,
@@ -244,6 +249,18 @@ export function AppShell(props: {
                 </Button>
               </If>
 
+              <If when={isNativePlatform()}>
+                <Button
+                  testID="header-server-settings-btn"
+                  onPress={openServerSettingsModal}
+                  class="rounded-lg bg-white/10 px-3 py-2 hover:bg-white/20"
+                >
+                  <Text class="text-xs font-semibold text-white">
+                    Pengaturan Server
+                  </Text>
+                </Button>
+              </If>
+
               <If when={!user() && !props.hideHeaderNav}>
                 <Button
                   testID="header-login-btn"
@@ -444,6 +461,8 @@ export function AppShell(props: {
           onChange={(v) => confirmPwd.set(v)}
         />
       </ModalDialog>
+
+      <ServerSettingsModal />
     </View>
   );
 }

@@ -1556,3 +1556,53 @@ test("SSO Banjarmasin Pintar: tombol masuk pegawai + pesan galat SSO dan isi oto
   expect(guestApp.texts()).not.toContain("Admin OPD");
 });
 
+test("aplikasi native macOS: deep-link portaltamu://sso-callback & Pengaturan Server Backend API", async () => {
+  const CUSTOM_BASE = "https://tamu.banjarmasinkota.go.id/api/v1";
+
+  const macApp = await open("./App.tsx", {
+    platform: "macos",
+    width: 1280,
+    height: 900,
+    urlScheme: "portaltamu://sso-callback?route=/masuk&sso_error=gagal_verifikasi",
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-mac-1" } },
+      [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+      [`GET ${BASE}/auth/sso/providers`]: {
+        body: {
+          banjarmasin_pintar: {
+            enabled: true,
+            provider_name: "Banjarmasin Pintar",
+            guest_autofill_enabled: true,
+            staff_redirect_url: "/api/v1/auth/sso/banjarmasin-pintar/redirect?flow=staff_login",
+            guest_autofill_redirect_url: "/api/v1/auth/sso/banjarmasin-pintar/redirect?flow=guest_autofill",
+          },
+        },
+      },
+      [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
+      [`GET ${CUSTOM_BASE}/health`]: {
+        body: { status: "ok", service: "portal-tamu-digital", version: "0.2.0" },
+      },
+      [`GET ${CUSTOM_BASE}/auth/csrf`]: { body: { csrf_token: "csrf-custom-1" } },
+      [`GET ${CUSTOM_BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+    },
+  });
+
+  // 1. Deep-link portaltamu://sso-callback mendarat di halaman login & menampilkan galat SSO
+  await macApp.waitFor("text:Gagal memverifikasi token identitas ke server SSO Banjarmasin Pintar.");
+  await macApp.waitFor("id:login-sso-bp-btn");
+
+  // 2. Tombol Pengaturan Server tersedia pada platform native & memvalidasi URL kustom
+  await macApp.waitFor("id:header-server-settings-btn");
+  await macApp.press("id:header-server-settings-btn");
+  await macApp.waitFor("id:server-settings-url-input");
+
+  await macApp.clear("id:server-settings-url-input");
+  await macApp.type("id:server-settings-url-input", "https://tamu.banjarmasinkota.go.id");
+  await macApp.press("id:server-settings-test-btn");
+  await macApp.waitFor("text:Terhubung ke portal-tamu-digital (status: ok, versi: 0.2.0).");
+
+  await macApp.press("id:server-settings-save-btn");
+  await macApp.waitUntil(() => macApp.storage()["portal_tamu.api_base_url"] === CUSTOM_BASE);
+  expect(macApp.storage()["portal_tamu.api_base_url"]).toBe(CUSTOM_BASE);
+});
+

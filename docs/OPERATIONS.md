@@ -82,8 +82,18 @@ MAIL_PASSWORD=KATA_SANDI_SMTP_RAHASIA
 MAIL_FROM_ADDRESS=no-reply@pemda.go.id
 MAIL_FROM_NAME="Portal Tamu Digital"
 
-# Driver WhatsApp (Fase 1 hanya mendukung 'stub')
+# Driver WhatsApp (masih 'stub' — aktivasi WhatsApp Cloud/gateway berada di backlog berikutnya)
 WHATSAPP_DRIVER=stub
+
+# SSO OAuth2/OIDC Banjarmasin Pintar (opsional; login lokal tetap aktif)
+SSO_BP_ENABLED=false
+SSO_BP_PROVIDER_NAME="Banjarmasin Pintar"
+SSO_BP_ISSUER_URL=https://sso.banjarmasinkota.go.id
+SSO_BP_CLIENT_ID=GANTI_CLIENT_ID_SSO
+SSO_BP_CLIENT_SECRET=GANTI_CLIENT_SECRET_SSO
+SSO_BP_REDIRECT_URI=https://tamu.pemda.go.id/api/v1/auth/sso/banjarmasin-pintar/callback
+SSO_BP_SCOPES="openid profile email"
+SSO_BP_ALLOW_GUEST_AUTOFILL=true
 ```
 
 > [!WARNING]
@@ -278,3 +288,12 @@ Kata sandi standar seluruh akun demo: **`PortalDemo2026!`**
 - Tiket Disetujui (`DISKOMINFO`, Rombongan 3 orang): `/lacak/VST-20261211-DKI001?token=demo-token-diskominfo-approved-001`
 - Tiket Usulan Jadwal Baru (`DISKOMINFO`, menunggu konfirmasi tamu): `/lacak/VST-20261211-DKI003?token=demo-token-diskominfo-rescheduled-003`
 - Tiket Disetujui (`BAPPEDA`, Rombongan 3 orang): `/lacak/VST-20261211-BPD002?token=demo-token-bappeda-approved-002`
+
+---
+
+## 8. Fitur Fase 2 & Distribusi Native Desktop/Android
+
+- **Survei Kepuasan Masyarakat (IKM)**: Evaluasi 9 unsur PermenPANRB No. 14/2017 tersedia pada halaman pelacakan tiket pasca `checked_out` / `auto_closed_unreported`, teragregasi di tab **Statistik & Ekspor** Admin OPD serta Portal Induk (`GET /api/v1/agency/reports/ikm`, `GET /api/v1/parent/reports/ikm`).
+- **Manajemen Ruang Rapat & Protokol Tamu VIP**: Admin OPD dapat mengelola Ruang Rapat di tab **Ruang Rapat** (`GET/POST/PUT/DELETE /api/v1/agency/meeting-rooms`), sementara TU/Approver menetapkan Ruang Rapat (dengan deteksi bentrok jadwal/kapasitas) serta status & petugas Protokol VIP via `PATCH /api/v1/agency/visits/:id/protocol` yang memicu notifikasi prioritas lobi.
+- **SSO Banjarmasin Pintar (OAuth2/OIDC PKCE)**: Jika `SSO_BP_ENABLED=true`, pegawai dapat masuk melalui SSO dengan auto-link NIP/email (login email/kata sandi lokal tetap tersedia), dan tamu publik opsional dapat mengisi formulir otomatis via tiket satu kali (`POST /api/v1/public/sso/autofill-consume`) tanpa mewajibkan akun.
+- **Aplikasi Native Desktop & Tablet Kiosk Android**: Lihat panduan lengkap build, signing, Pengaturan Server runtime, deep-link `portaltamu://sso-callback`, dan Android Lock Task Mode di [docs/NATIVE_BUILD.md](NATIVE_BUILD.md).
