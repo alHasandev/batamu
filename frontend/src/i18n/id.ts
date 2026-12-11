@@ -291,6 +291,22 @@ export const id = {
     passwordLabel: "Kata Sandi",
     rememberLabel: "Pertahankan sesi masuk pada peramban ini",
     submitLogin: "Masuk ke Sistem",
+    ssoButtonPrefix: "Masuk dengan SSO",
+    ssoGuestTitle: "Isi Otomatis Data Diri via Banjarmasin Pintar (Opsional)",
+    ssoGuestDesc:
+      "Tamu tetap dapat mengisi formulir tanpa akun. Bila sudah memiliki akun Banjarmasin Pintar, Anda dapat mengisi nama, kontak, asal instansi, dan NIK secara otomatis.",
+    ssoGuestButton: "Ambil Profil dari Banjarmasin Pintar",
+    ssoErrors: {
+      dibatalkan: "Proses masuk SSO Banjarmasin Pintar dibatalkan oleh pengguna.",
+      state_tidak_valid: "Sesi otorisasi SSO tidak valid atau kedaluwarsa. Silakan ulangi kembali.",
+      kode_otorisasi_kosong: "Kode otorisasi dari server SSO tidak diterima.",
+      gagal_verifikasi: "Gagal memverifikasi token identitas ke server SSO Banjarmasin Pintar.",
+      akun_tidak_terdaftar:
+        "Akun SSO Anda belum terdaftar sebagai Pegawai/Admin pada Portal Tamu Digital. Hubungi Admin OPD untuk mendaftarkan NIP/email dinas Anda.",
+      akun_nonaktif: "Akun pegawai Anda berstatus nonaktif di Portal Tamu Digital.",
+      konflik_tautan: "NIP atau email ini sudah tertaut ke akun SSO Banjarmasin Pintar yang berbeda.",
+      autofill_nonaktif: "Fitur isi otomatis tamu publik via SSO sedang dinonaktifkan.",
+    } as Record<string, string>,
     rbacGuideTitle: "Ringkasan Peran Pengguna",
   },
   sections: {

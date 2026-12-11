@@ -35,6 +35,12 @@ pub struct User {
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
     #[default]
+    pub sso_provider: Option<String>,
+    #[default]
+    pub sso_subject: Option<String>,
+    #[default]
+    pub sso_linked_at: Option<Timestamp>,
+    #[default]
     pub is_active: bool,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
@@ -137,6 +143,9 @@ impl UserFactory {
             full_name: fake.name(),
             job_title: Some("Analis Layanan".to_owned()),
             password_hash: "password",
+            sso_provider: None::<String>,
+            sso_subject: None::<String>,
+            sso_linked_at: None::<Timestamp>,
         })
     }
 

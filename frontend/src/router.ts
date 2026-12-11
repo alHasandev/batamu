@@ -2,10 +2,10 @@ import { cleanup, signal, UrlScheme } from "nsh";
 
 export type AppRoute =
   | { name: "home" }
-  | { name: "agency"; slug: string }
+  | { name: "agency"; slug: string; ssoAutofill?: string; ssoError?: string }
   | { name: "track"; code: string; token: string }
   | { name: "kiosk" }
-  | { name: "login" }
+  | { name: "login"; ssoError?: string }
   | { name: "receptionist" }
   | { name: "approvals" }
   | { name: "admin" }
@@ -19,17 +19,35 @@ export function parseRouteFromUrl(rawUrl: string | null | undefined): AppRoute {
   let pathname = "/";
   let params = new URLSearchParams();
   try {
-    const parsed = rawUrl.startsWith("http://") || rawUrl.startsWith("https://")
-      ? new URL(rawUrl)
-      : new URL(rawUrl.startsWith("/") ? `https://portal.local${rawUrl}` : `https://portal.local/${rawUrl}`);
-    pathname = parsed.pathname.replace(/\/+$/, "") || "/";
+    const trimmed = rawUrl.trim();
+    const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed);
+    const parsed = hasScheme
+      ? new URL(trimmed)
+      : new URL(trimmed.startsWith("/") ? `https://portal.local${trimmed}` : `https://portal.local/${trimmed}`);
+
     params = parsed.searchParams;
+    if (parsed.protocol === "portaltamu:") {
+      const routeOverride = params.get("route")?.trim();
+      if (routeOverride) {
+        pathname = routeOverride.replace(/\/+$/, "") || "/";
+      } else if (parsed.hostname && parsed.hostname !== "sso-callback" && parsed.hostname !== "app") {
+        const combined = `/${parsed.hostname}${parsed.pathname}`;
+        pathname = combined.replace(/\/+$/, "") || "/";
+      } else {
+        pathname = parsed.pathname.replace(/\/+$/, "") || "/";
+      }
+    } else {
+      pathname = parsed.pathname.replace(/\/+$/, "") || "/";
+    }
   } catch {
     return { name: "home" };
   }
 
   if (pathname === "/kiosk") return { name: "kiosk" };
-  if (pathname === "/masuk" || pathname === "/login") return { name: "login" };
+  if (pathname === "/masuk" || pathname === "/login") {
+    const ssoError = params.get("sso_error")?.trim() || undefined;
+    return { name: "login", ssoError };
+  }
   if (pathname === "/resepsionis") return { name: "receptionist" };
   if (pathname === "/persetujuan") return { name: "approvals" };
   if (pathname === "/admin") return { name: "admin" };
@@ -55,7 +73,12 @@ export function parseRouteFromUrl(rawUrl: string | null | undefined): AppRoute {
   if (pathname.startsWith("/opd/")) {
     const slug = decodeURIComponent(pathname.slice("/opd/".length)).trim().toLowerCase();
     if (slug) {
-      return { name: "agency", slug };
+      return {
+        name: "agency",
+        slug,
+        ssoAutofill: params.get("sso_autofill")?.trim() || undefined,
+        ssoError: params.get("sso_error")?.trim() || undefined,
+      };
     }
   }
 
@@ -66,8 +89,14 @@ export function routeToUrlPath(route: AppRoute): string {
   switch (route.name) {
     case "home":
       return "/";
-    case "agency":
-      return `/opd/${encodeURIComponent(route.slug)}`;
+    case "agency": {
+      const base = `/opd/${encodeURIComponent(route.slug)}`;
+      const q = new URLSearchParams();
+      if (route.ssoAutofill) q.set("sso_autofill", route.ssoAutofill);
+      if (route.ssoError) q.set("sso_error", route.ssoError);
+      const qs = q.toString();
+      return qs ? `${base}?${qs}` : base;
+    }
     case "track": {
       const base = route.code
         ? `/lacak/${encodeURIComponent(route.code)}`
@@ -80,7 +109,9 @@ export function routeToUrlPath(route: AppRoute): string {
     case "kiosk":
       return "/kiosk";
     case "login":
-      return "/masuk";
+      return route.ssoError
+        ? `/masuk?sso_error=${encodeURIComponent(route.ssoError)}`
+        : "/masuk";
     case "receptionist":
       return "/resepsionis";
     case "approvals":

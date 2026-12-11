@@ -24,6 +24,7 @@ pub fn routes(route: &mut Router) {
         );
         route.post("/visits/{code}/cancel", public::visit_cancellations::store);
         route.post("/visits/{code}/survey", public::visit_surveys::store);
+        route.post("/sso/autofill-consume", auth::sso::consume_autofill);
     });
 
     route.prefix("/kiosk").group(|route| {
@@ -40,6 +41,9 @@ pub fn routes(route: &mut Router) {
     route.prefix("/auth").group(|route| {
         route.get("/csrf", auth::csrf::show);
         route.post("/login", auth::sessions::store);
+        route.get("/sso/providers", auth::sso::providers);
+        route.get("/sso/banjarmasin-pintar/redirect", auth::sso::redirect);
+        route.get("/sso/banjarmasin-pintar/callback", auth::sso::callback);
 
         route.middleware(Authenticate).group(|route| {
             route.post("/logout", auth::sessions::destroy);

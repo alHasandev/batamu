@@ -1,6 +1,7 @@
 pub mod csrf;
 pub mod passwords;
 pub mod sessions;
+pub mod sso;
 
 use laravel::str::Uuid;
 use serde::Serialize;
@@ -25,6 +26,7 @@ pub struct AuthUserView {
     pub email: String,
     pub full_name: String,
     pub job_title: Option<String>,
+    pub sso_provider: Option<String>,
     pub is_active: bool,
     pub agency: Option<AuthAgencySummary>,
 }
@@ -49,6 +51,7 @@ pub async fn build_auth_user_view(user: &User) -> laravel::Result<AuthUserView> 
         email: user.email.clone(),
         full_name: user.full_name.clone(),
         job_title: user.job_title.clone(),
+        sso_provider: user.sso_provider.clone(),
         is_active: user.is_active,
         agency,
     })

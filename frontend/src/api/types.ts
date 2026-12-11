@@ -27,6 +27,27 @@ export interface HealthResponse {
   version: string;
 }
 
+export interface SsoProviderStatus {
+  enabled: boolean;
+  provider_name: string;
+  guest_autofill_enabled: boolean;
+  staff_redirect_url: string;
+  guest_autofill_redirect_url: string;
+}
+
+export interface SsoProvidersResponse {
+  banjarmasin_pintar: SsoProviderStatus;
+}
+
+export interface SsoGuestAutofillData {
+  visitor_name: string | null;
+  visitor_email: string | null;
+  visitor_phone: string | null;
+  visitor_origin: string | null;
+  id_doc_type: IdDocType | null;
+  id_doc_number: string | null;
+}
+
 export interface AuthAgencyInfo {
   id: string;
   slug: string;
@@ -43,6 +64,7 @@ export interface AuthUserView {
   email: string;
   full_name: string;
   job_title: string | null;
+  sso_provider?: string | null;
   is_active: boolean;
   agency: AuthAgencyInfo | null;
 }
@@ -354,6 +376,7 @@ export interface AgencyUserView {
   email: string;
   full_name: string;
   job_title: string | null;
+  sso_provider?: string | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -623,6 +646,7 @@ export interface ParentAgencyAdminView {
   email: string;
   full_name: string;
   job_title: string | null;
+  sso_provider?: string | null;
   is_active: boolean;
   created_at: string;
 }

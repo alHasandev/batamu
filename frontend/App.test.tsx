@@ -1471,3 +1471,88 @@ test("manajemen ruang rapat dan protokol tamu VIP: CRUD admin OPD dan penetapan 
   await tuApp.waitFor("text:Protokol VIP & Ruang Rapat untuk VST-20261214-000101 berhasil diperbarui.");
 });
 
+test("SSO Banjarmasin Pintar: tombol masuk pegawai + pesan galat SSO dan isi otomatis tamu publik tanpa sesi staf", async () => {
+  const ssoProvidersBody = {
+    banjarmasin_pintar: {
+      enabled: true,
+      provider_name: "Banjarmasin Pintar",
+      guest_autofill_enabled: true,
+      staff_redirect_url: "/api/v1/auth/sso/banjarmasin-pintar/redirect?flow=staff_login",
+      guest_autofill_redirect_url: "/api/v1/auth/sso/banjarmasin-pintar/redirect?flow=guest_autofill",
+    },
+  };
+
+  // Part 1: Halaman /masuk menampilkan tombol SSO Banjarmasin Pintar & galat sso_error
+  const loginApp = await open("./App.tsx", {
+    platform: "web",
+    width: 1280,
+    height: 900,
+    modules: {
+      nsh: {
+        "UrlScheme.url": "http://localhost:8789/masuk?sso_error=akun_tidak_terdaftar",
+      },
+    },
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-sso-1" } },
+      [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+      [`GET ${BASE}/auth/sso/providers`]: { body: ssoProvidersBody },
+      [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
+    },
+  });
+
+  await loginApp.waitFor("id:login-sso-bp-btn");
+  await loginApp.waitFor(
+    "text:Akun SSO Anda belum terdaftar sebagai Pegawai/Admin pada Portal Tamu Digital. Hubungi Admin OPD untuk mendaftarkan NIP/email dinas Anda.",
+  );
+  expect(loginApp.texts()).toContain("Masuk dengan SSO Banjarmasin Pintar");
+
+  // Part 2: Halaman /opd/diskominfo mengonsumsi tiket sso_autofill & mengisi formulir tamu tanpa sesi staf
+  const guestApp = await open("./App.tsx", {
+    platform: "web",
+    width: 1280,
+    height: 900,
+    modules: {
+      nsh: {
+        "UrlScheme.url": "http://localhost:8789/opd/diskominfo?sso_autofill=ticket-demo-123",
+      },
+    },
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-sso-2" } },
+      [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+      [`GET ${BASE}/auth/sso/providers`]: { body: ssoProvidersBody },
+      [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
+      [`GET ${BASE}/public/agencies/diskominfo`]: {
+        body: {
+          agency: AGENCY_DISKOMINFO,
+          departments: [{ id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code }],
+          locations: [{ id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address }],
+          meeting_rooms: [],
+          hosts: [{ id: HOST_BUDI.id, department_id: DEPT_SPBE.id, full_name: HOST_BUDI.full_name, job_title: HOST_BUDI.job_title }],
+        },
+      },
+      [`POST ${BASE}/public/sso/autofill-consume`]: (req) => {
+        expect(req.body).toContain("ticket-demo-123");
+        return {
+          body: {
+            data: {
+              visitor_name: "Siti Rahma",
+              visitor_email: "siti@warga.banjarmasinkota.go.id",
+              visitor_phone: "081234567890",
+              visitor_origin: "Kelurahan Gadang",
+              id_doc_type: "ktp",
+              id_doc_number: "6371010101900001",
+            },
+          },
+        };
+      },
+    },
+  });
+
+  await guestApp.waitFor("id:guest-sso-autofill-btn");
+  await guestApp.waitFor(
+    "text:Data profil Banjarmasin Pintar berhasil diisikan otomatis. Silakan periksa kembali dan centang persetujuan UU PDP.",
+  );
+  expect(guestApp.texts()).not.toContain("Antrean & Persetujuan");
+  expect(guestApp.texts()).not.toContain("Admin OPD");
+});
+

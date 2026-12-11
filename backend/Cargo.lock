@@ -726,6 +726,7 @@ dependencies = [
  "pdf-writer",
  "png",
  "qrcode",
+ "reqwest",
  "rust_xlsxwriter",
  "serde",
  "serde_json",
@@ -734,6 +735,7 @@ dependencies = [
  "thiserror",
  "tokio",
  "tracing",
+ "url",
  "uuid",
  "zip",
 ]

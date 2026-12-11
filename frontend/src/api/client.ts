@@ -1,4 +1,4 @@
-import { openUrl, UrlScheme } from "nsh";
+import { openUrl, platform, UrlScheme } from "nsh";
 
 import type {
   AgencyHostOption,
@@ -32,6 +32,8 @@ import type {
   PublicVisitCreatedResponse,
   PublicVisitDetailResponse,
   RoomAvailabilityResponse,
+  SsoGuestAutofillData,
+  SsoProvidersResponse,
   SubmitVisitSurveyInput,
   UnmaskPiiResponse,
   UserRole,
@@ -615,6 +617,50 @@ export async function changeStaffPassword(payload: {
     method: "POST",
     body: payload,
   });
+}
+
+export async function getSsoProviders(): Promise<SsoProvidersResponse> {
+  return apiRequest<SsoProvidersResponse>("/auth/sso/providers");
+}
+
+export function ssoBanjarmasinPintarUrl(
+  flow: "staff_login" | "guest_autofill",
+  options?: { returnTo?: string; nativeRedirect?: string },
+): string {
+  const nativeRedirect =
+    options?.nativeRedirect ??
+    (platform.os !== "web" ? "portaltamu://sso-callback" : undefined);
+  const qs = buildQuery({
+    flow,
+    return_to: options?.returnTo,
+    native_redirect: nativeRedirect,
+    mode: "redirect",
+  });
+  return `${resolveApiBaseUrl()}/auth/sso/banjarmasin-pintar/redirect${qs}`;
+}
+
+export async function navigateToSsoRedirect(url: string): Promise<boolean> {
+  const webLocation = (
+    globalThis as { location?: { assign?: (targetUrl: string) => void } }
+  ).location;
+  if (platform.os === "web" && typeof webLocation?.assign === "function") {
+    webLocation.assign(url);
+    return true;
+  }
+  return openExternalUrl(url);
+}
+
+export async function consumePublicSsoAutofill(
+  ticket: string,
+): Promise<SsoGuestAutofillData> {
+  const res = await apiRequest<{ data: SsoGuestAutofillData }>(
+    "/public/sso/autofill-consume",
+    {
+      method: "POST",
+      body: { ticket },
+    },
+  );
+  return res.data;
 }
 
 // ---------------------------------------------------------------------------

@@ -4,12 +4,17 @@ import type { SelectItem } from "nsh/base";
 import {
   agencyLogoUrl,
   ApiError,
+  consumePublicSsoAutofill,
   getPublicAgencyDetail,
+  getSsoProviders,
+  navigateToSsoRedirect,
+  ssoBanjarmasinPintarUrl,
   submitPublicVisit,
 } from "../api/client";
 import type {
   PublicAgencyDetailResponse,
   PublicVisitCreatedResponse,
+  SsoProviderStatus,
   VisitMemberInput,
 } from "../api/types";
 import {
@@ -34,7 +39,7 @@ import {
   pickVisitorPhotoFile,
   type PickedUploadResult,
 } from "../platform/scanner";
-import { navigateTo, routeToUrlPath } from "../router";
+import { currentRoute, navigateTo, routeToUrlPath } from "../router";
 
 export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
   const detail = signal<PublicAgencyDetailResponse | null>(null);
@@ -73,6 +78,63 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
   const fieldErrors = signal<Record<string, string[]>>({});
   const createdResult = signal<PublicVisitCreatedResponse | null>(null);
   const copyFeedback = signal<string | null>(null);
+  const ssoProvider = signal<SsoProviderStatus | null>(null);
+  const ssoAutofillBusy = signal(false);
+  const ssoAutofillNotice = signal<string | null>(null);
+  const consumedTicket = signal<string | null>(null);
+
+  untracked(() => {
+    void getSsoProviders()
+      .then((res) => {
+        ssoProvider.set(res.banjarmasin_pintar);
+      })
+      .catch(() => null);
+  });
+
+  effect(() => {
+    const route = currentRoute();
+    if (route.name !== "agency" || route.slug !== props.slug) {
+      return;
+    }
+    if (route.ssoError) {
+      formError.set(
+        id.auth.ssoErrors[route.ssoError] ??
+          "Gagal mengambil data profil dari SSO Banjarmasin Pintar.",
+      );
+      untracked(() => navigateTo({ name: "agency", slug: props.slug }, "replace"));
+      return;
+    }
+    if (route.ssoAutofill && route.ssoAutofill !== consumedTicket()) {
+      const ticket = route.ssoAutofill;
+      untracked(() => {
+        consumedTicket.set(ticket);
+        ssoAutofillBusy.set(true);
+        void consumePublicSsoAutofill(ticket)
+          .then((profile) => {
+            if (profile.visitor_name) visitorName.set(profile.visitor_name);
+            if (profile.visitor_email) visitorEmail.set(profile.visitor_email);
+            if (profile.visitor_phone) visitorPhone.set(profile.visitor_phone);
+            if (profile.visitor_origin) visitorOrigin.set(profile.visitor_origin);
+            if (profile.id_doc_type) idDocType.set(profile.id_doc_type);
+            if (profile.id_doc_number) idDocNumber.set(profile.id_doc_number);
+            ssoAutofillNotice.set(
+              "Data profil Banjarmasin Pintar berhasil diisikan otomatis. Silakan periksa kembali dan centang persetujuan UU PDP.",
+            );
+          })
+          .catch((err) => {
+            formError.set(
+              err instanceof ApiError
+                ? err.firstError()
+                : "Tiket isi otomatis SSO tidak valid atau sudah kedaluwarsa.",
+            );
+          })
+          .finally(() => {
+            ssoAutofillBusy.set(false);
+            navigateTo({ name: "agency", slug: props.slug }, "replace");
+          });
+      });
+    }
+  });
 
   async function loadAgency(slug: string): Promise<void> {
     loading.set(true);
@@ -420,6 +482,36 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
               {/* Section 2 */}
               <Card>
                 <SectionHeader title={id.visitForm.sectionVisitor} />
+                <If when={Boolean(ssoProvider()?.guest_autofill_enabled)}>
+                  <View class="rounded-lg border border-sky-200 bg-sky-50/70 p-3.5 gap-2">
+                    <View class="flex-row flex-wrap items-center justify-between gap-2">
+                      <View class="flex-1 min-w-[220px] gap-0.5">
+                        <Text class="text-xs font-bold text-[#0f2d52]">
+                          {id.auth.ssoGuestTitle}
+                        </Text>
+                        <Text class="text-xs text-slate-600 leading-4">
+                          {id.auth.ssoGuestDesc}
+                        </Text>
+                      </View>
+                      <AppButton
+                        testID="guest-sso-autofill-btn"
+                        label={id.auth.ssoGuestButton}
+                        size="sm"
+                        variant="secondary"
+                        busy={ssoAutofillBusy()}
+                        onPress={() => {
+                          const url = ssoBanjarmasinPintarUrl("guest_autofill", {
+                            returnTo: `/opd/${props.slug}`,
+                          });
+                          void navigateToSsoRedirect(url);
+                        }}
+                      />
+                    </View>
+                  </View>
+                </If>
+                <If when={Boolean(ssoAutofillNotice())}>
+                  <AlertBanner tone="info" message={ssoAutofillNotice() ?? ""} />
+                </If>
                 <View class="flex-row flex-wrap gap-2">
                   <AppButton
                     testID="party-individual-btn"

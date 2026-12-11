@@ -1,6 +1,13 @@
-import { signal, Text, View, type JSX } from "nsh";
+import { signal, Text, untracked, View, type JSX } from "nsh";
 
-import { ApiError, loginStaff } from "../api/client";
+import {
+  ApiError,
+  getSsoProviders,
+  loginStaff,
+  navigateToSsoRedirect,
+  ssoBanjarmasinPintarUrl,
+} from "../api/client";
+import type { SsoProviderStatus } from "../api/types";
 import { refreshUnreadBadge } from "../components/AppShell";
 import {
   AlertBanner,
@@ -11,7 +18,7 @@ import {
   SectionHeader,
 } from "../components/ui";
 import { id } from "../i18n/id";
-import { navigateTo } from "../router";
+import { currentRoute, navigateTo } from "../router";
 import { defaultRouteForRole, setAuthenticatedUser } from "../state/session";
 
 export function LoginPage(): JSX.Element {
@@ -19,7 +26,43 @@ export function LoginPage(): JSX.Element {
   const password = signal("");
   const remember = signal(false);
   const busy = signal(false);
+  const ssoBusy = signal(false);
+  const ssoProvider = signal<SsoProviderStatus | null>(null);
   const error = signal<string | null>(null);
+
+  untracked(() => {
+    void getSsoProviders()
+      .then((res) => {
+        ssoProvider.set(res.banjarmasin_pintar);
+      })
+      .catch(() => null);
+  });
+
+  function ssoRouteErrorMessage(): string | null {
+    const route = currentRoute();
+    if (route.name !== "login" || !route.ssoError) {
+      return null;
+    }
+    return (
+      id.auth.ssoErrors[route.ssoError] ??
+      "Autentikasi SSO Banjarmasin Pintar gagal diselesaikan."
+    );
+  }
+
+  async function handleSsoLogin(): Promise<void> {
+    error.set(null);
+    ssoBusy.set(true);
+    try {
+      const url = ssoBanjarmasinPintarUrl("staff_login", {
+        returnTo: "/masuk",
+      });
+      await navigateToSsoRedirect(url);
+    } catch {
+      error.set("Tidak dapat membuka layanan SSO Banjarmasin Pintar.");
+    } finally {
+      ssoBusy.set(false);
+    }
+  }
 
   async function handleLogin(): Promise<void> {
     error.set(null);
@@ -55,8 +98,8 @@ export function LoginPage(): JSX.Element {
           title={id.auth.loginTitle}
           subtitle={id.auth.loginSubtitle}
         />
-        <If when={Boolean(error())}>
-          <AlertBanner tone="danger" message={error() ?? ""} />
+        <If when={Boolean(error() || ssoRouteErrorMessage())}>
+          <AlertBanner tone="danger" message={error() ?? ssoRouteErrorMessage() ?? ""} />
         </If>
         <AppInput
           testID="login-email-input"
@@ -89,6 +132,20 @@ export function LoginPage(): JSX.Element {
           busy={busy()}
           onPress={() => void handleLogin()}
         />
+        <If when={Boolean(ssoProvider()?.enabled)}>
+          <View class="pt-3 mt-1 border-t border-slate-200 gap-2">
+            <Text class="text-xs text-slate-600">
+              Atau gunakan akun ASN / Pegawai Pemerintah Kota:
+            </Text>
+            <AppButton
+              testID="login-sso-bp-btn"
+              label={`${id.auth.ssoButtonPrefix} ${ssoProvider()?.provider_name ?? "Banjarmasin Pintar"}`}
+              variant="secondary"
+              busy={ssoBusy()}
+              onPress={() => void handleSsoLogin()}
+            />
+          </View>
+        </If>
       </Card>
 
       <Card class="flex-1 min-w-[280px]">
