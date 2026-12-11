@@ -1,0 +1,40 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$PUBLIC_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'self'"
+	}
+
+	handle /api/* {
+		reverse_proxy {$BACKEND_UPSTREAM:backend:8000}
+	}
+
+	handle {
+		root * /srv/www
+
+		@static_file file
+		handle @static_file {
+			file_server
+		}
+
+		@nested_bundle_asset path_regexp nested_asset ^/.+?/((?:browser\.[^/]+/.*|facades/.*|nsh(?:-[a-z0-9]+)?\.[a-f0-9]+\.[a-z0-9]+|app\.[a-f0-9]+\.js|manifest\.webmanifest))$
+		handle @nested_bundle_asset {
+			rewrite * /{re.nested_asset.1}
+			file_server
+		}
+
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

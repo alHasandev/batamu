@@ -1,0 +1,180 @@
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+x-prod-backend-env: &prod-backend-env
+  APP_NAME: ${APP_NAME:-Portal Tamu Digital}
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: ${APP_URL:-https://${PUBLIC_DOMAIN:?PUBLIC_DOMAIN wajib diisi pada .env.production}}
+  APP_KEY: ${APP_KEY:?APP_KEY wajib diisi (buat via ./backend key:generate --show)}
+  PII_ENCRYPTION_KEY: ${PII_ENCRYPTION_KEY:?PII_ENCRYPTION_KEY 32-byte wajib diisi}
+  SERVER_HOST: 0.0.0.0
+  SERVER_PORT: 8000
+  RUST_LOG: ${RUST_LOG:-info}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-172.16.0.0/12}
+  TRUSTED_HOSTS: ${TRUSTED_HOSTS:-${PUBLIC_DOMAIN},backend}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-https://${PUBLIC_DOMAIN}}
+  FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-https://${PUBLIC_DOMAIN}}
+  DB_CONNECTION: postgres
+  DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-portal_tamu}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi}@postgres:5432/${POSTGRES_DB:-portal_tamu}?sslmode=prefer}
+  DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-25}
+  SESSION_DRIVER: database
+  SESSION_LIFETIME: ${SESSION_LIFETIME:-120}
+  SESSION_ENCRYPT: "true"
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  FILESYSTEM_DISK: s3
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID wajib diisi}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY wajib diisi}
+  AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+  AWS_BUCKET: ${AWS_BUCKET:?AWS_BUCKET wajib diisi}
+  AWS_ENDPOINT: ${AWS_ENDPOINT:-}
+  AWS_USE_PATH_STYLE_ENDPOINT: ${AWS_USE_PATH_STYLE_ENDPOINT:-true}
+  MAIL_MAILER: smtp
+  MAIL_HOST: ${MAIL_HOST:?MAIL_HOST SMTP wajib diisi}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-starttls}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@pemda.go.id}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Portal Tamu Digital}
+  WHATSAPP_DRIVER: ${WHATSAPP_DRIVER:-stub}
+  SSO_BP_ENABLED: ${SSO_BP_ENABLED:-false}
+  SSO_BP_PROVIDER_NAME: ${SSO_BP_PROVIDER_NAME:-Banjarmasin Pintar}
+  SSO_BP_ISSUER_URL: ${SSO_BP_ISSUER_URL:-}
+  SSO_BP_CLIENT_ID: ${SSO_BP_CLIENT_ID:-}
+  SSO_BP_CLIENT_SECRET: ${SSO_BP_CLIENT_SECRET:-}
+  SSO_BP_REDIRECT_URI: ${SSO_BP_REDIRECT_URI:-https://${PUBLIC_DOMAIN}/api/v1/auth/sso/banjarmasin-pintar/callback}
+  SSO_BP_SCOPES: ${SSO_BP_SCOPES:-openid profile email}
+  SSO_BP_ALLOW_GUEST_AUTOFILL: ${SSO_BP_ALLOW_GUEST_AUTOFILL:-true}
+  SENTRY_DSN: ${SENTRY_DSN:-}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: portal-tamu-postgres-prod
+    restart: always
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-portal_tamu}
+      POSTGRES_USER: ${POSTGRES_USER:-portal_tamu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi}
+    volumes:
+      - postgres-prod-data:/var/lib/postgresql/data
+    networks:
+      - portal-tamu-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-portal_tamu} -d $${POSTGRES_DB:-portal_tamu}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: portal-tamu-backend:${APP_VERSION:-0.2.0}
+    container_name: portal-tamu-backend-prod
+    restart: always
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *prod-backend-env
+      SEED_DEMO: "false"
+      STORAGE_INIT_STRICT: ${STORAGE_INIT_STRICT:-true}
+    networks:
+      - portal-tamu-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8000/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 25s
+      retries: 6
+
+  worker:
+    image: portal-tamu-backend:${APP_VERSION:-0.2.0}
+    pull_policy: never
+    container_name: portal-tamu-worker-prod
+    restart: always
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["queue:work", "--queue=mail,default", "--concurrency=2"]
+    environment:
+      <<: *prod-backend-env
+    networks:
+      - portal-tamu-net
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  scheduler:
+    image: portal-tamu-backend:${APP_VERSION:-0.2.0}
+    pull_policy: never
+    container_name: portal-tamu-scheduler-prod
+    restart: always
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["schedule:work"]
+    environment:
+      <<: *prod-backend-env
+    networks:
+      - portal-tamu-net
+    healthcheck:
+      test: ["CMD-SHELL", "kill -0 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: portal-tamu-caddy-prod
+    restart: always
+    logging: *default-logging
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?PUBLIC_DOMAIN wajib diisi pada .env.production}
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL wajib diisi pada .env.production}
+      BACKEND_UPSTREAM: backend:8000
+    volumes:
+      - ./Caddyfile.production:/etc/caddy/Caddyfile:ro
+      - "${WEB_BUNDLE_DIR:-./frontend/.nsh/out/Portal Tamu Digital}:/srv/www:ro"
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - portal-tamu-net
+
+networks:
+  portal-tamu-net:
+    driver: bridge
+
+volumes:
+  postgres-prod-data:
+  caddy-data:
+  caddy-config:

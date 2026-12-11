@@ -1,6 +1,6 @@
 # Portal Tamu Digital / Layanan Kunjungan Digital (Multi-OPD Pemerintahan)
 
-Aplikasi web **Portal Tamu Digital** yang dirancang generik untuk lingkungan pemerintahan Indonesia dengan arsitektur **Multi-OPD terpusat** (1 Portal Induk menaungi banyak OPD secara terisolasi), mendukung **Kunjungan Terjadwal** (individu & rombongan), **Tamu Langsung (*Walk-in*)**, **Meja Resepsionis**, **Mode Kiosk Mandiri**, serta kepatuhan privasi **UU PDP (UU No. 27 Tahun 2022)**.
+Aplikasi web dan native **Portal Tamu Digital** yang dirancang generik untuk lingkungan pemerintahan Indonesia dengan arsitektur **Multi-OPD terpusat** (1 Portal Induk menaungi banyak OPD secara terisolasi), mendukung **Kunjungan Terjadwal** (individu & rombongan), **Tamu Langsung (*Walk-in*)**, **Meja Resepsionis**, **Mode Kiosk Mandiri**, **Survei IKM (PermenPANRB 14/2017)**, **Manajemen Ruang Rapat & Protokol Tamu VIP**, **SSO Banjarmasin Pintar (OAuth2/OIDC PKCE)**, serta kepatuhan privasi **UU PDP (UU No. 27 Tahun 2022)**.
 
 ---
 
@@ -8,7 +8,7 @@ Aplikasi web **Portal Tamu Digital** yang dirancang generik untuk lingkungan pem
 
 | Lapisan | Teknologi | Peran |
 | --- | --- | --- |
-| **Frontend / Client** | **NSH (`nsh.dev`)** — TSX + Tailwind (`--target web` di Fase 1, siap Tablet Native di Fase 2) | Portal Publik, Pelacakan & Tiket QR, Mode Kiosk, Meja Resepsionis, Panel Approver/Admin OPD, Portal Induk |
+| **Frontend / Client** | **NSH (`nsh.dev`)** — TSX + Tailwind (`web`, Desktop `macos`/`windows`/`linux`, Tablet `android`) | Portal Publik, Pelacakan & Tiket QR + Survei IKM, Mode Kiosk, Meja Resepsionis, Panel Approver/Admin OPD, Portal Induk |
 | **Backend API** | **Laravel Rust (`laravel-rust`, API-only)** | REST API `/api/v1`, RBAC 5 peran, `AgencyScope`, enkripsi PII AES-256-GCM, ekspor CSV/XLSX/PDF, Queue & Scheduler |
 | **Database** | **PostgreSQL 16** | Penyimpanan relasional dengan partisi logis `agency_id` |
 | **Object Storage** | **External S3-Compatible Storage** (env secrets `AWS_*`) | Penyimpanan foto tamu, logo OPD, dan lampiran surat permohonan via `Storage::disk("s3")` |
@@ -23,7 +23,8 @@ Aplikasi web **Portal Tamu Digital** yang dirancang generik untuk lingkungan pem
 - [docs/IMPLEMENTATION_PLAN.md](./docs/IMPLEMENTATION_PLAN.md) — Rencana implementasi teknis, skema DB, kontrak API, & verifikasi
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — Detail arsitektur Multi-OPD, UU PDP, S3 eksternal, dan NSH Web
 - [docs/OPERATIONS.md](./docs/OPERATIONS.md) — Panduan operasional, keamanan kunci PII, cron UU PDP, backup, & TLS produksi
-- [walkthrough.md](./walkthrough.md) — Laporan verifikasi end-to-end Milestone 0–5 & kredensial demo
+- [docs/NATIVE_BUILD.md](./docs/NATIVE_BUILD.md) — Panduan build aplikasi Desktop/Android, Pengaturan Server runtime, deep-link SSO, & Kiosk Android
+- [walkthrough.md](./walkthrough.md) — Laporan ringkasan implementasi, verifikasi tes/packaging, & kredensial demo
 - [TODO.md](./TODO.md) — Checklist progres pengerjaan Milestone 0–5 & Fase 2
 - **Architecture Decision Records (ADR)**:
   - [ADR-0001: Multi-OPD Shared DB dengan Isolasi PII Ketat](./docs/adr/0001-multi-opd-shared-db-with-strict-pii-isolation.md)
@@ -77,9 +78,11 @@ Pastikan perangkat pengembang telah memasang:
 
 ---
 
-## Menjalankan Full-Stack via Docker Compose (Produksi / Demo Lengkap)
+## Menjalankan Full-Stack via Docker Compose
 
-Setelah paket web frontend tersedia (`cd frontend && nsh package --target web`) dan kredensial S3 eksternal diatur pada `.env` (atau env secrets), seluruh stack aplikasi (**Caddy `:8080` + NSH Web + Laravel Rust API `:8000` + Queue Worker + Scheduler UU PDP + PostgreSQL 16 + Mailpit `:8025`**) dapat dijalankan sekaligus:
+### Pengembangan / Demo Lokal (`docker-compose.yml`)
+
+Setelah paket web frontend tersedia (`cd frontend && nsh package --target web`) dan kredensial S3 eksternal diatur pada `.env` (atau env secrets), seluruh stack demo (**Caddy `:8080` + NSH Web + Laravel Rust API `:8000` + Queue Worker + Scheduler UU PDP + PostgreSQL 16 + Mailpit `:8025`**) dapat dijalankan sekaligus:
 
 ```bash
 docker compose up --build -d
@@ -90,4 +93,15 @@ docker compose up --build -d
 - **Mailpit UI**: `http://localhost:8025`
 - **Object Storage S3**: terhubung ke layanan S3 eksternal sesuai `.env` secrets (`AWS_*`)
 
-Detail kredensial demo dan panduan deployment produksi tersedia di [docs/OPERATIONS.md](./docs/OPERATIONS.md).
+### Deployment Produksi HTTPS (`docker-compose.prod.yml`)
+
+Untuk lingkungan produksi, gunakan [`.env.production.example`](./.env.production.example), [`Caddyfile.production`](./Caddyfile.production), dan [`docker-compose.prod.yml`](./docker-compose.prod.yml) (tanpa Mailpit/emulator S3 lokal, TLS otomatis Let's Encrypt, dan *fail-fast* validasi kunci rahasia):
+
+```bash
+cp .env.production.example .env.production
+# Isi PUBLIC_DOMAIN, ACME_EMAIL, APP_KEY, PII_ENCRYPTION_KEY, POSTGRES_PASSWORD, AWS_*, & MAIL_* di .env.production
+cd frontend && nsh package --target web && cd ..
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+Detail kredensial demo, rotasi kunci, dan panduan deployment produksi tersedia di [docs/OPERATIONS.md](./docs/OPERATIONS.md).

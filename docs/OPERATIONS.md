@@ -211,11 +211,28 @@ Backup wajib mencakup basis data relasional serta sinkronisasi dengan kebijakan 
 
 ---
 
-## 6. Reverse Proxy, TLS & Security Headers (Caddy Produksi)
+## 6. Reverse Proxy, TLS & Paket Deployment Produksi
 
-Di lingkungan produksi internet/intranet, gunakan Caddy dengan TLS otomatis (Let's Encrypt) atau sertifikat resmi instansi, header keamanan, serta aturan CSP yang kompatibel dengan runtime WASM NSH Web.
+Di lingkungan produksi internet/intranet, gunakan konfigurasi siap produksi yang telah disediakan di root repositori:
 
-Contoh `Caddyfile.production`:
+- [`.env.production.example`](../.env.production.example): template variabel lingkungan produksi (*fail-fast* pada kunci wajib `APP_KEY`, `PII_ENCRYPTION_KEY`, PostgreSQL, S3 eksternal, SMTP, dan opsi SSO).
+- [`Caddyfile.production`](../Caddyfile.production): reverse proxy Caddy dengan TLS otomatis (Let's Encrypt via `$PUBLIC_DOMAIN` & `$ACME_EMAIL`), security headers, serta aturan CSP dan *nested-asset rewrite* yang kompatibel dengan runtime WASM NSH Web.
+- [`docker-compose.prod.yml`](../docker-compose.prod.yml): orkestrasi **PostgreSQL 16 + Laravel Rust API (`backend`) + `worker` + `scheduler` + Caddy HTTPS** di jaringan internal tanpa `mailpit`/`rustfs` dan tanpa ekspos port database/API langsung ke host.
+
+Langkah ringkas deployment produksi:
+
+```bash
+# 1. Siapkan environment produksi & isi seluruh placeholder rahasia
+cp .env.production.example .env.production
+
+# 2. Bangun bundel NSH Web terbaru
+cd frontend && nsh package --target web && cd ..
+
+# 3. Jalankan stack produksi
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+```
+
+Cuplikan blok utama [`Caddyfile.production`](../Caddyfile.production):
 
 ```caddyfile
 tamu.pemda.go.id {

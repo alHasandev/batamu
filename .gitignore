@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 !backend/.env.example
 
 # Rust / Laravel Rust backend
