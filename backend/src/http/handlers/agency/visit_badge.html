@@ -34,19 +34,24 @@ select {{ font:inherit; padding:5px; margin:4px; color:inherit }}
 nav {{ padding:0 12px; text-align:center; line-height:2 }}
 button {{ background:#102e50; color:white; padding:10px 16px; border:0; border-radius:6px; cursor:pointer }}
 nav label {{ display:block }}
+body:has(#show-destination:checked) .city,
+body:has(#show-destination:not(:checked)) .destination,
+body:has(#no-expiry:checked) .expiry {{ display:none }}
 @media screen and (max-width:324px) {{ main {{ zoom:0.92 }} }}
 @media print {{ nav {{ display:none }} main {{ margin:0; box-shadow:none }} }}
 </style>
 <main>
-<header>{logo}<span>{agency}</span></header>
-<section>{photo}<article><strong>TAMU / VISITOR</strong><b>{name}</b><span>{origin}</span><span>Tujuan · {department}</span></article>
+<header>{logo}<span class="destination">{agency}</span><span class="city">Pemerintah Kota Banjarmasin</span></header>
+<section>{photo}<article><strong>TAMU / VISITOR</strong><b>{name}</b><span>{origin}</span><span class="destination">Tujuan · {department}</span></article>
 <aside>{qr}{code}</aside></section>
-<footer><div>Masuk {date}<br>Berlaku hingga check-out</div><span>{badge}</span></footer>
+<footer><div>Masuk {date}<div class="expiry">Berlaku hingga check-out</div></div><span>{badge}</span></footer>
 </main>
 <nav>
 <label>Orientasi <select id="orientation" onchange="setOrientation(this.value)">
 <option value="landscape">Lanskap</option><option value="portrait">Potret</option>
 </select></label>
+<label><input type="checkbox" id="show-destination" checked> Tampilkan tujuan</label>
+<label><input type="checkbox" id="no-expiry"> Tanpa masa berlaku</label>
 {toggle} <button onclick="window.print()">Cetak / Simpan PDF</button><br><span id="dimensions" style="display:inline">85,6 × 54 mm</span> · Gunakan skala 100% tanpa margin.</nav>
 <script>
 function setOrientation(value) {{
