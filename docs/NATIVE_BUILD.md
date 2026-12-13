@@ -38,49 +38,44 @@ Pada target **Desktop & Android**:
 | :--- | :--- | :--- |
 | `web` | macOS / Linux / Windows | `nsh` CLI |
 | `macos` | macOS | Xcode Command Line Tools (`xcode-select --install`), Apple Developer ID certificate untuk `--sign` (opsional saat build lokal) |
-| `android` | Linux / macOS | JDK 17+, Android SDK (`ANDROID_HOME`, `platform-tools`, `build-tools`, Android NDK bila diminta runtime NSH), serta keystore rilis (`.jks` / `.keystore`) |
-| `windows` | Windows | Visual Studio Build Tools (MSVC C++ + Windows SDK) |
-| `linux` | Linux (Ubuntu/Debian) | `clang`, `lld`, `pkg-config`, paket pengembangan GTK/X11/Wayland/Fontconfig sesuai runtime NSH (`libx11-dev`, `libxkbcommon-dev`, `libfontconfig1-dev`, `libgtk-3-dev`) |
+| `android` | Linux / macOS / Windows | JDK 17+, Android SDK (platforms, build-tools, platform-tools), keystore untuk rilis |
+| `windows` | Windows 10 1809+ | NSH Windows, WebView2 jika menggunakan web view |
+| `ubuntu` | Ubuntu 24.04+ | GTK 4.14+, glibc 2.39+, dpkg-dev |
 
 ---
 
-## 4. Perintah Build Lokal & Distribusi
+## 4. Build lokal dengan NSH
 
-Seluruh perintah dijalankan dari direktori `frontend/`:
+Pasang [NSH CLI](https://nsh.dev/docs/installation/) (diuji dengan 0.9.0) dan Python 3.9+.
+Jalankan [skrip build](../scripts/build-native.py) dari akar repositori. Pilih perintah sesuai OS.
+Skrip menggunakan `frontend/nsh.json` dan menyimpan paket di `frontend/.nsh/out/<target>/`.
 
-### Web (Produksi Caddy/Nginx)
+| Platform | Perintah | Paket |
+| --- | --- | --- |
+| Desktop sesuai OS aktif | `python3 scripts/build-native.py desktop` | Sesuai OS |
+| macOS | `python3 scripts/build-native.py macos` | `macos/Batamu.app` |
+| Windows (PowerShell) | `py -3 scripts/build-native.py windows` | ZIP berisi EXE dan berkas pendukung |
+| Ubuntu | `python3 scripts/build-native.py ubuntu` | DEB dan arsip tar.gz |
+| Ubuntu AppImage | `python3 scripts/build-native.py ubuntu --format appimage` | AppImage |
+| Android | `python3 scripts/build-native.py android` | `android/Batamu.apk` |
+| Android Play Store | `python3 scripts/build-native.py android --format aab` | AAB dengan keystore rilis |
+
+Di Windows gunakan `py -3` atau `python` sebagai pengganti `python3`. Ekstrak seluruh ZIP sebelum menjalankan EXE.
+Untuk Android, atur `ANDROID_HOME` atau `ANDROID_SDK_ROOT`. Di macOS skrip juga mencari SDK di
+`~/Library/Android/sdk`. Build pertama dapat mengunduh runtime NSH.
+
+### Penandatanganan
+
+- macOS memakai tanda tangan ad hoc secara default. Untuk Developer ID, atur `MACOS_SIGNING_IDENTITY` sesuai sertifikat dan kunci privat yang sudah tersedia di Keychain. Skrip tidak melakukan notarisasi.
+- Android memakai debug key untuk APK uji. Untuk APK rilis atau AAB, atur `ANDROID_KEYSTORE` ke lokasi file keystore, `ANDROID_KEY_ALIAS` ke alias kunci, dan `NSH_KEYSTORE_PASSWORD` melalui pengelola rahasia. Simpan keystore di luar repositori.
+
+### Tes frontend dan build web
+
 ```bash
 cd frontend
 nsh check
 nsh test
 nsh package --target web
-# Keluaran: frontend/.nsh/out/Batamu/
-```
-
-### Desktop macOS (`.app` / `.dmg`)
-```bash
-cd frontend
-nsh package --target macos
-# Opsional: signing dengan Apple Developer ID
-# nsh package --target macos --sign "Developer ID Application: Pemkot Banjarmasin (TEAMID)"
-# Keluaran: frontend/.nsh/out/
-```
-
-### Desktop Windows (`.exe` / `.msi`) & Linux (`.AppImage` / `.deb`)
-```bash
-cd frontend
-nsh package --target windows
-# atau
-nsh package --target linux --format appimage
-```
-
-### Android Tablet Kiosk / Mobile (`.apk` / `.aab`)
-```bash
-cd frontend
-# Pastikan ANDROID_HOME sudah menunjuk ke direktori Android SDK
-nsh package --target android --format apk
-# Untuk Play Store / distribusi bertanda tangan:
-# nsh package --target android --format aab --keystore /path/ke/release.keystore
 ```
 
 ---
@@ -109,3 +104,8 @@ Untuk perangkat tablet lobi yang difungsikan khusus sebagai **Kiosk Mandiri OPD*
 ## 6. Otomatisasi Rilis via GitHub Actions
 
 Workflow CI [`.github/workflows/native-release.yml`](../.github/workflows/native-release.yml) mendukung pemicu manual (`workflow_dispatch`) maupun tag versi (`v*`) untuk membangun artefak **Web**, **macOS**, **Android**, **Windows**, dan **Linux** secara terpisah dan mengunggahnya sebagai workflow artifacts.
+
+Pilih **Actions → Native & Web Release Build → Run workflow** untuk menjalankan semua target.
+CI memakai NSH v0.9.0. Untuk menandatangani APK rilis, isi GitHub Actions secrets
+`ANDROID_KEYSTORE_BASE64` (isi keystore dalam Base64), `ANDROID_KEY_ALIAS` dan `NSH_KEYSTORE_PASSWORD`.
+Tanpa ketiganya CI menghasilkan APK uji. Untuk macOS, isi `MACOS_SIGNING_IDENTITY` hanya jika identitas tersedia di Keychain runner.

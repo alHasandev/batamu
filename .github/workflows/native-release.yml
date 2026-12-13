@@ -3,121 +3,110 @@ name: Native & Web Release Build
 on:
   workflow_dispatch:
   push:
-    tags:
-      - "v*"
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  NSH_VERSION: v0.9.0
 
 jobs:
   check-and-test:
-    name: Frontend Typecheck & Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install NSH CLI
+      - name: Install NSH
         run: |
-          if ! command -v nsh >/dev/null 2>&1; then
-            echo "Pasang biner NSH CLI pada runner atau self-hosted runner sebelum tahap ini."
-            exit 1
-          fi
-      - name: Run nsh check & nsh test
+          curl -fsSL https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh.sh"
+          sh "$RUNNER_TEMP/nsh.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check and test frontend
         working-directory: frontend
         run: |
           nsh check
           nsh test
-
-  package-web:
-    name: Package Web Bundle
-    needs: check-and-test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build Web Bundle
+      - name: Package web
         working-directory: frontend
         run: nsh package --target web
       - uses: actions/upload-artifact@v4
         with:
           name: portal-tamu-digital-web
           path: frontend/.nsh/out/
+          if-no-files-found: error
 
-  package-macos:
-    name: Package macOS Desktop (.app)
+  native:
     needs: check-and-test
-    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: macos
+            os: macos-latest
+          - target: windows
+            os: windows-latest
+          - target: ubuntu
+            os: ubuntu-24.04
+          - target: android
+            os: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Build macOS Application
-        working-directory: frontend
-        env:
-          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-        run: |
-          if [ -n "$MACOS_SIGNING_IDENTITY" ]; then
-            nsh package --target macos --sign "$MACOS_SIGNING_IDENTITY"
-          else
-            nsh package --target macos
-          fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/setup-python@v5
         with:
-          name: portal-tamu-digital-macos
-          path: frontend/.nsh/out/
-
-  package-android:
-    name: Package Android APK
-    needs: check-and-test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Setup JDK 17
-        uses: actions/setup-java@v4
+          python-version: "3.12"
+      - name: Install NSH
+        if: runner.os != 'Windows'
+        run: |
+          curl -fsSL https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh.sh"
+          sh "$RUNNER_TEMP/nsh.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install NSH on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://nsh.dev/install.ps1 -OutFile "$env:RUNNER_TEMP/nsh.ps1"
+          & "$env:RUNNER_TEMP/nsh.ps1"
+          "$env:LOCALAPPDATA\nsh\bin" >> $env:GITHUB_PATH
+      - name: Install Ubuntu desktop dependencies
+        if: matrix.target == 'ubuntu'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-1 dpkg-dev
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'android'
         with:
           distribution: temurin
           java-version: "17"
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Build Android APK
-        working-directory: frontend
+      - uses: android-actions/setup-android@v3
+        if: matrix.target == 'android'
+      - name: Package desktop
+        if: matrix.target != 'android'
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ matrix.target == 'macos' && secrets.MACOS_SIGNING_IDENTITY || '' }}
+        run: python scripts/build-native.py ${{ matrix.target }}
+      - name: Package Android
+        if: matrix.target == 'android'
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          NSH_KEYSTORE_PASSWORD: ${{ secrets.NSH_KEYSTORE_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
-            nsh package --target android --format apk --keystore "${RUNNER_TEMP}/release.keystore"
-            rm -f "${RUNNER_TEMP}/release.keystore"
-          else
-            nsh package --target android --format apk
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/release.keystore"
+            trap 'rm -f "$ANDROID_KEYSTORE"' EXIT
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE"
           fi
+          python scripts/build-native.py android
+      - name: Preserve macOS bundle permissions
+        if: matrix.target == 'macos'
+        working-directory: frontend/.nsh/out/macos
+        run: ditto -c -k --keepParent Batamu.app Batamu.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: portal-tamu-digital-android
-          path: frontend/.nsh/out/
-
-  package-windows:
-    name: Package Windows Desktop
-    needs: check-and-test
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build Windows Package
-        working-directory: frontend
-        shell: pwsh
-        run: nsh package --target windows
-      - uses: actions/upload-artifact@v4
-        with:
-          name: portal-tamu-digital-windows
-          path: frontend/.nsh/out/
-
-  package-linux:
-    name: Package Linux Desktop
-    needs: check-and-test
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Linux Desktop Build Dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libx11-dev libxkbcommon-dev libfontconfig1-dev libgtk-3-dev
-      - name: Build Linux Package
-        working-directory: frontend
-        run: nsh package --target linux
-      - uses: actions/upload-artifact@v4
-        with:
-          name: portal-tamu-digital-linux
-          path: frontend/.nsh/out/
+          name: portal-tamu-digital-${{ matrix.target }}
+          path: |
+            frontend/.nsh/out/${{ matrix.target }}/*.zip
+            frontend/.nsh/out/${{ matrix.target }}/*.deb
+            frontend/.nsh/out/${{ matrix.target }}/*.apk
+          if-no-files-found: error
