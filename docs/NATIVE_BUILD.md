@@ -58,11 +58,35 @@ Skrip menggunakan `frontend/nsh.json` dan menyimpan paket di `frontend/.nsh/out/
 | Ubuntu | `python3 scripts/build-native.py ubuntu` | DEB dan arsip tar.gz |
 | Ubuntu AppImage | `python3 scripts/build-native.py ubuntu --format appimage` | AppImage |
 | Android | `python3 scripts/build-native.py android` | `android/Batamu.apk` |
+| Android uji lokal | `python3 scripts/build-native.py android --local-http` | `android/local/Batamu.apk` |
 | Android Play Store | `python3 scripts/build-native.py android --format aab` | AAB dengan keystore rilis |
 
 Di Windows gunakan `py -3` atau `python` sebagai pengganti `python3`. Ekstrak seluruh ZIP sebelum menjalankan EXE.
 Untuk Android, atur `ANDROID_HOME` atau `ANDROID_SDK_ROOT`. Di macOS skrip juga mencari SDK di
 `~/Library/Android/sdk`. Build pertama dapat mengunduh runtime NSH.
+
+### Sesi Android dan pengujian emulator
+
+Gunakan skrip di atas untuk semua paket Android. Skrip mengompilasi
+`frontend/android/SessionProvider.java` dengan JDK dan mendaftarkannya dalam manifest sementara NSH.
+Perintah langsung `nsh package --target android` melewatkan langkah ini.
+Cookie disimpan di memori per origin selama proses aplikasi hidup. Setelah proses berhenti,
+masuk atau aktifkan kiosk kembali. Perlindungan CSRF tetap aktif.
+
+APK standar dan AAB memerlukan HTTPS. Atur URL HTTPS melalui **Pengaturan Server** sebelum login.
+Untuk backend demo di Mac pada port 8000 dan satu emulator aktif, jalankan dari akar proyek:
+
+```bash
+python3 scripts/build-native.py android --local-http
+adb reverse tcp:8000 tcp:8000
+adb install -r frontend/.nsh/out/android/local/Batamu.apk
+```
+
+Gunakan `http://localhost:8000/api/v1` pada emulator. ADB hanya meneruskan port TCP ke host.
+Opsi ini mengaktifkan HTTP pada manifest APK uji. Pengaturan API Android membatasi
+URL HTTP ke loopback. Gunakan data demo dan jangan distribusikan APK lokal.
+Skrip menolak opsi ini untuk AAB atau build dengan keystore rilis.
+Setelah pengujian, jalankan `adb reverse --remove tcp:8000`.
 
 ### Penandatanganan
 

@@ -479,7 +479,7 @@ export function ModalDialog(props: {
         if (!ev.open) props.onClose();
       }}
       backdropClass="bg-slate-900/60"
-      class={`w-[92%] ${props.maxWidthClass ?? "max-w-[620px]"} bg-white border border-slate-300 rounded-2xl shadow-2xl overflow-hidden max-h-[90%]`}
+      class={`m-auto w-[92%] ${props.maxWidthClass ?? "max-w-[620px]"} bg-white border border-slate-300 rounded-2xl shadow-2xl overflow-hidden max-h-[90%]`}
     >
       <View class="flex-row items-start justify-between gap-3 bg-[#0f2d52] px-5 py-4">
         <View class="flex-1 gap-0.5">

@@ -106,20 +106,20 @@ export class ApiError extends Error {
   }
 }
 
-let cachedCsrfToken: string | null = null;
-let csrfInFlight: Promise<string> | null = null;
+// Keep an in-flight request and its token scoped to the selected API server.
+const csrfByServer = new Map<string, { token?: string; pending?: Promise<string> }>();
 
 export function clearCachedCsrfToken(): void {
-  cachedCsrfToken = null;
+  csrfByServer.clear();
 }
 
 export async function refreshCsrfToken(
   baseUrl: string = resolveApiBaseUrl(),
 ): Promise<string> {
-  if (csrfInFlight) {
-    return csrfInFlight;
-  }
-  csrfInFlight = (async () => {
+  const state = csrfByServer.get(baseUrl) ?? {};
+  if (state.pending) return state.pending;
+  csrfByServer.set(baseUrl, state);
+  state.pending = (async () => {
     const res = await fetch(`${baseUrl}/auth/csrf`, {
       method: "GET",
       credentials: "include",
@@ -135,18 +135,20 @@ export async function refreshCsrfToken(
     }
     const data = (await res.json()) as { csrf_token?: string };
     const token = data.csrf_token ?? "";
-    cachedCsrfToken = token;
+    state.token = token;
     return token;
   })();
   try {
-    return await csrfInFlight;
+    return await state.pending;
   } finally {
-    csrfInFlight = null;
+    delete state.pending;
   }
 }
 
 async function ensureCsrfToken(baseUrl: string): Promise<string> {
-  if (cachedCsrfToken) return cachedCsrfToken;
+  const state = csrfByServer.get(baseUrl);
+  if (state?.pending) return state.pending;
+  if (state?.token) return state.token;
   return refreshCsrfToken(baseUrl);
 }
 
@@ -213,6 +215,9 @@ async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T
   const method = opts.method ?? "GET";
   const isMutating = method !== "GET";
 
+  // On Android concurrent first GETs otherwise create distinct cookie sessions.
+  if (platform.os === "android" && !isMutating) await ensureCsrfToken(baseUrl);
+
   const execute = async (): Promise<Response> => {
     const headers: Record<string, string> = {
       Accept: "application/json",
@@ -242,8 +247,11 @@ async function apiRequest<T>(path: string, opts: RequestOptions = {}): Promise<T
   };
 
   let res = await execute();
-  if (isMutating && res.status === 419) {
-    clearCachedCsrfToken();
+  if (isMutating && (res.status === 419 || res.status === 403)) {
+    const error = await parseApiError(res);
+    if (res.status === 403 && error.message !== "CSRF token mismatch.") throw error;
+    // Replay once only when the CSRF middleware rejected the request.
+    csrfByServer.delete(baseUrl);
     await refreshCsrfToken(baseUrl);
     res = await execute();
   }

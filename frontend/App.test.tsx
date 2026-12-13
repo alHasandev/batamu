@@ -1633,3 +1633,32 @@ test("aplikasi native macOS: deep-link portaltamu://sso-callback & Pengaturan Se
   expect(macApp.storage()["portal_tamu.api_base_url"]).toBe(CUSTOM_BASE);
 });
 
+
+test("Android: perbarui CSRF sekali saat sesi kedaluwarsa, jangan ulangi penolakan izin", async () => {
+  let tokens = 0;
+  let attempts = 0;
+  const app = await open("./App.tsx", {
+    platform: "android",
+    network: {
+      [`GET ${BASE}/auth/csrf`]: () => ({ body: { csrf_token: "token-" + ++tokens } }),
+      [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+      [`GET ${BASE}/public/agencies`]: { body: { data: [] } },
+      [`GET ${BASE}/auth/sso/providers`]: { body: { data: [] } },
+      [`POST ${BASE}/auth/login`]: (req) => {
+        attempts++;
+        expect(headerValue(req.headers, "x-csrf-token")).toBe("token-" + attempts);
+        return {
+          status: 403,
+          body: { message: attempts === 1 ? "CSRF token mismatch." : "Akses ditolak." },
+        };
+      },
+    },
+  });
+  await app.press("id:header-login-btn");
+  await app.type("id:login-email-input", "demo@example.test");
+  await app.type("id:login-password-input", "data-uji");
+  await app.press("id:login-submit-btn");
+  await app.waitFor("text:Akses ditolak.");
+  expect(tokens).toBe(2);
+  expect(attempts).toBe(2);
+});

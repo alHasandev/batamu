@@ -27,6 +27,11 @@ export function normalizeApiBaseUrl(raw: string): string {
     throw new Error("URL server harus menggunakan skema http:// atau https://.");
   }
 
+  if (platform.os === "android" && parsed.protocol === "http:" &&
+      !["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname)) {
+    throw new Error("Gunakan HTTPS untuk server Android. HTTP hanya untuk pengujian lokal.");
+  }
+
   const cleanPath = parsed.pathname.replace(/\/+$/, "");
   const finalPath = cleanPath.endsWith("/api/v1")
     ? cleanPath
