@@ -221,7 +221,7 @@ export function TrackingTicketPage(props: {
             testID="track-code-input"
             label="Kode Kunjungan / Tautan"
             value={codeInput()}
-            placeholder="VST-20261214-000001"
+            placeholder="BJM-2026120001"
             onChange={(val) => {
               const parsed = parseQrVisitInput(val);
               codeInput.set(parsed.visitCode || val);

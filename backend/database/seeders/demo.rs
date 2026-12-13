@@ -33,17 +33,17 @@ pub const DEMO_BAPPEDA_RECEP_EMAIL: &str = "resepsionis@bappeda.local";
 pub const DEMO_BAPPEDA_EXEC_EMAIL: &str = "kaban@bappeda.local";
 pub const DEMO_BAPPEDA_LOBBY_PIN: &str = "246810";
 
-pub const DEMO_DISKOMINFO_APPROVED_CODE: &str = "VST-20261211-DKI001";
+pub const DEMO_DISKOMINFO_APPROVED_CODE: &str = "BJM-2026120001";
 pub const DEMO_DISKOMINFO_APPROVED_TOKEN: &str = "demo-token-diskominfo-approved-001";
-pub const DEMO_DISKOMINFO_SUBMITTED_CODE: &str = "VST-20261211-DKI002";
+pub const DEMO_DISKOMINFO_SUBMITTED_CODE: &str = "BJM-2026120002";
 pub const DEMO_DISKOMINFO_SUBMITTED_TOKEN: &str = "demo-token-diskominfo-submitted-002";
-pub const DEMO_DISKOMINFO_RESCHEDULED_CODE: &str = "VST-20261211-DKI003";
+pub const DEMO_DISKOMINFO_RESCHEDULED_CODE: &str = "BJM-2026120003";
 pub const DEMO_DISKOMINFO_RESCHEDULED_TOKEN: &str = "demo-token-diskominfo-rescheduled-003";
-pub const DEMO_DISKOMINFO_CHECKED_IN_CODE: &str = "VST-20261211-DKI004";
+pub const DEMO_DISKOMINFO_CHECKED_IN_CODE: &str = "BJM-2026120004";
 
-pub const DEMO_BAPPEDA_SUBMITTED_CODE: &str = "VST-20261211-BPD001";
+pub const DEMO_BAPPEDA_SUBMITTED_CODE: &str = "BJM-2026120008";
 pub const DEMO_BAPPEDA_SUBMITTED_TOKEN: &str = "demo-token-bappeda-submitted-001";
-pub const DEMO_BAPPEDA_APPROVED_CODE: &str = "VST-20261211-BPD002";
+pub const DEMO_BAPPEDA_APPROVED_CODE: &str = "BJM-2026120009";
 pub const DEMO_BAPPEDA_APPROVED_TOKEN: &str = "demo-token-bappeda-approved-002";
 
 struct AgencySpec<'a> {
@@ -855,7 +855,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
             department_id: dki_aptika.id,
             location_id: Some(dki_lobby.id),
             host_user_id: Some(dki_host_aptika.id),
-            visit_code: "VST-20261210-DKI005",
+            visit_code: "BJM-2026120005",
             tracking_token: None,
             visit_kind: VisitKind::Scheduled,
             party_type: PartyType::Group,
@@ -906,7 +906,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
             department_id: dki_ikp.id,
             location_id: Some(dki_lobby.id),
             host_user_id: Some(dki_host_sekret.id),
-            visit_code: "VST-20261210-DKI006",
+            visit_code: "BJM-2026120006",
             tracking_token: None,
             visit_kind: VisitKind::WalkIn,
             party_type: PartyType::Individual,
@@ -941,7 +941,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
             department_id: dki_aptika.id,
             location_id: Some(dki_lobby.id),
             host_user_id: Some(dki_host_aptika.id),
-            visit_code: "VST-20261210-DKI007",
+            visit_code: "BJM-2026120007",
             tracking_token: None,
             visit_kind: VisitKind::Scheduled,
             party_type: PartyType::Individual,
@@ -1058,7 +1058,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
             department_id: bpd_sekret.id,
             location_id: Some(bpd_lobby.id),
             host_user_id: Some(bpd_host.id),
-            visit_code: "VST-20261210-BPD003",
+            visit_code: "BJM-2026120010",
             tracking_token: None,
             visit_kind: VisitKind::WalkIn,
             party_type: PartyType::Individual,
@@ -1089,7 +1089,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
         .await?;
 
         ensure_demo_survey(
-            "VST-20261210-DKI005",
+            "BJM-2026120005",
             IkmScores {
                 u1_persyaratan: 4,
                 u2_prosedur: 4,
@@ -1107,7 +1107,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
         .await?;
 
         ensure_demo_survey(
-            "VST-20261210-BPD003",
+            "BJM-2026120010",
             IkmScores {
                 u1_persyaratan: 4,
                 u2_prosedur: 3,

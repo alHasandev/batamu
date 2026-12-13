@@ -59,7 +59,7 @@ Mengacu pada [ADR-0003](./adr/0003-uu-pdp-encryption-masking-and-auto-anonymizat
 
 Mengacu pada [ADR-0004](./adr/0004-guest-first-signed-tracking-tokens.md):
 - Saat pendaftaran publik berhasil, backend menghasilkan:
-  - `visit_code`: kode ringkas ramah lobi (misal `VST-20261210-4821`).
+  - `visit_code`: kode unik `BJM-YYYYMMNNNN`, misalnya `BJM-2026120042`. PostgreSQL mengalokasikan urutan 0001–9999 lintas OPD setiap bulan berdasarkan waktu Asia/Makassar.
   - `tracking_token`: token acak CSPRNG 32-byte di-encode URL-safe base64.
 - Hanya `SHA-256(tracking_token)` yang disimpan pada `visits.tracking_token_hash`.
 - Tautan pelacakan `/lacak/{visit_code}?token={tracking_token}` hanya sah apabila hash token cocok dengan `tracking_token_hash` secara *constant-time*.

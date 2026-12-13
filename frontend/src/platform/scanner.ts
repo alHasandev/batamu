@@ -5,8 +5,8 @@ export interface ParsedQrPayload {
   trackingToken: string | null;
 }
 
-const VISIT_CODE_RE = /(VST-\d{8}-[A-Z0-9]{4,16})/i;
-const PREFIX_RE = /^PORTAL-TAMU:(VST-[A-Z0-9-]+)$/i;
+const VISIT_CODE_RE = /(BJM-\d{10}\b)/i;
+const PREFIX_RE = /^PORTAL-TAMU:(BJM-[A-Z0-9-]+)$/i;
 
 /** Normalize raw USB/HID barcode scanner input by removing CR/LF and control characters. */
 export function normalizeBarcodeInput(raw: string): string {
@@ -14,8 +14,8 @@ export function normalizeBarcodeInput(raw: string): string {
 }
 
 /**
- * Parse a QR payload (`PORTAL-TAMU:VST-...`), a tracking URL (`/lacak/VST-...?token=...`),
- * or a plain visit code (`VST-...`) into normalized uppercase code and optional tracking token.
+ * Parse a QR payload (`PORTAL-TAMU:BJM-...`), a tracking URL (`/lacak/BJM-...?token=...`),
+ * or a plain visit code (`BJM-...`) into normalized uppercase code and optional tracking token.
  */
 export function parseQrVisitInput(raw: string): ParsedQrPayload {
   const cleaned = normalizeBarcodeInput(raw);

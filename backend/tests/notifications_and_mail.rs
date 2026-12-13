@@ -236,7 +236,7 @@ async fn deliver_notification_email_job_and_smtp_transport_handle_success_and_fa
         channel: NotificationChannel::Email,
         recipient: "tamu.smtp@example.com",
         template: "visit_approved",
-        payload_json: json!({ "visit_code": "VST-JOB001" }),
+        payload_json: json!({ "visit_code": "BJM-2026120604" }),
         status: NotificationStatus::Pending,
     })
     .await?;
@@ -247,8 +247,8 @@ async fn deliver_notification_email_job_and_smtp_transport_handle_success_and_fa
         app.job(DeliverNotificationEmail {
             notification_id: notif_ok.id,
             subject: "Tiket Kunjungan Disetujui".to_owned(),
-            html_body: "<p>Tiket VST-JOB001 disetujui.</p>".to_owned(),
-            text_body: "Tiket VST-JOB001 disetujui.".to_owned(),
+            html_body: "<p>Tiket BJM-2026120604 disetujui.</p>".to_owned(),
+            text_body: "Tiket BJM-2026120604 disetujui.".to_owned(),
         })
         .await
         .assert_succeeded();
@@ -513,7 +513,7 @@ async fn whatsapp_driver_stub_resolves_and_defers_delivery(app: Application) -> 
             to_phone: "081234567890".to_owned(),
             template: "visit_approved".to_owned(),
             body: "Tiket kunjungan Anda telah disetujui.".to_owned(),
-            metadata: json!({ "visit_code": "VST-WA001" }),
+            metadata: json!({ "visit_code": "BJM-2026120605" }),
         })
         .await?;
 

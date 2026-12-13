@@ -151,7 +151,7 @@ async fn room_conflict_blocks_approval_unless_forced_and_vip_protocol_notifies_l
     .for_host(&host)
     .status(VisitStatus::Approved)
     .scheduled_window(start, end) {
-        visit_code: "VST-20261216-ROOM01".to_owned(),
+        visit_code: "BJM-2026120001".to_owned(),
         meeting_room_id: Some(room.id),
     })
     .await?;
@@ -162,7 +162,7 @@ async fn room_conflict_blocks_approval_unless_forced_and_vip_protocol_notifies_l
     .for_host(&host)
     .status(VisitStatus::Submitted)
     .scheduled_window(start, end) {
-        visit_code: "VST-20261216-ROOM02".to_owned(),
+        visit_code: "BJM-2026120002".to_owned(),
         meeting_room_id: Some(room.id),
     })
     .await?;

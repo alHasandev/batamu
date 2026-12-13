@@ -191,7 +191,6 @@ pub async fn store(
     }
 
     let pii_fields = encrypt_and_mask_pii(form.visitor_phone.as_deref(), form.id_doc_number.as_deref())?;
-    let visit_code = generate_unique_visit_code().await?;
     let tracking_token = pii::generate_tracking_token()?;
     let tracking_token_hash = pii::hash_tracking_token(&tracking_token);
     let now = laravel::now().timestamp();
@@ -223,18 +222,18 @@ pub async fn store(
     let scheduled_end_at = form.scheduled_end_at;
     let warnings_json = serde_json::to_value(&warnings).unwrap_or_else(|_| json!([]));
 
-    let tracking_url = format!("/lacak/{visit_code}?token={tracking_token}");
     let agency_ref = &agency;
-    let tracking_url_ref = &tracking_url;
+    let token = &tracking_token;
 
-    let (mut visit, created_members, email_jobs) = db::transaction(async |_| {
+    let (mut visit, created_members, email_jobs, tracking_url) = db::transaction(async |_| {
+        let visit_code = generate_unique_visit_code().await?;
         let visit = create!(Visit {
             agency_id,
             department_id,
             location_id,
             meeting_room_id,
             host_user_id,
-            visit_code: visit_code.clone(),
+            visit_code,
             tracking_token_hash: Some(tracking_token_hash),
             visit_kind: VisitKind::Scheduled,
             party_type,
@@ -300,9 +299,10 @@ pub async fn store(
         )
         .await?;
 
-        let email_jobs = notify_visit_submitted(&visit, agency_ref, tracking_url_ref).await?;
+        let tracking_url = format!("/lacak/{}?token={token}", visit.visit_code);
+        let email_jobs = notify_visit_submitted(&visit, agency_ref, &tracking_url).await?;
 
-        Ok::<_, laravel::Error>((visit, created_members, email_jobs))
+        Ok::<_, laravel::Error>((visit, created_members, email_jobs, tracking_url))
     })
     .await?;
 
@@ -348,8 +348,8 @@ pub async fn store(
     let members_view = created_members.into_iter().map(PublicVisitMemberView::from).collect();
 
     Ok(Created(PublicVisitCreatedResponse {
+        visit_code: visit.visit_code.clone(),
         visit: PublicVisitView::from(visit),
-        visit_code,
         tracking_token,
         tracking_url,
         members: members_view,

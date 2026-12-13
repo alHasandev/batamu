@@ -34,7 +34,7 @@ async fn kiosk_requires_unlock_enforces_pin_rate_limit_and_logs_audit(app: Appli
         .assert_unauthorized();
 
     app.post("/api/v1/kiosk/scan")
-        .json(json!({ "code": "VST-20261210-000001" }))
+        .json(json!({ "code": "BJM-2026120001" }))
         .await
         .assert_unauthorized();
 

@@ -633,7 +633,7 @@ export function KioskPage(props: { onLockedChange: (locked: boolean) => void }):
               autoFocus
               required
               value={scanCodeInput()}
-              placeholder="VST-20261214-000001"
+              placeholder="BJM-2026120001"
               onChange={(v) => scanCodeInput.set(v)}
               onSubmit={() => void handleScanSubmit()}
             />

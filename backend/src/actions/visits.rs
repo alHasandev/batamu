@@ -184,23 +184,15 @@ pub fn encrypt_and_mask_pii(phone: Option<&str>, id_doc_number: Option<&str>) ->
 }
 
 pub async fn generate_unique_visit_code() -> laravel::Result<String> {
-    let date_part = laravel::now()
-        .in_tz("Asia/Jakarta")
-        .unwrap_or_else(|_| laravel::now())
-        .format("%Y%m%d");
-
-    for _ in 0..8 {
-        let mut bytes = [0u8; 3];
-        getrandom::fill(&mut bytes)?;
-        let suffix = hex::encode_upper(bytes);
-        let candidate = format!("VST-{date_part}-{suffix}");
-        let exists = Visit::query().filter(Visit::visit_code.eq(&candidate)).exists().await?;
-        if !exists {
-            return Ok(candidate);
-        }
+    let period = laravel::now().in_tz("Asia/Makassar")?.format("%Y%m").to_string();
+    let code = db::query!("SELECT next_visit_code({period})")
+        .scalar::<Option<String>>()
+        .await?
+        .flatten();
+    match code {
+        Some(code) => Ok(code),
+        None => laravel::abort!(409, "Nomor kunjungan bulan ini sudah mencapai 9.999."),
     }
-
-    laravel::abort!(500, "Gagal menghasilkan Kode Kunjungan unik.")
 }
 
 pub async fn ensure_department_in_agency(agency_id: Uuid, department_id: Uuid) -> laravel::Result<Department> {
@@ -382,7 +374,6 @@ pub async fn create_walk_in_visit(
     }
 
     let pii_fields = encrypt_and_mask_pii(params.visitor_phone.as_deref(), params.id_doc_number.as_deref())?;
-    let visit_code = generate_unique_visit_code().await?;
     let now = laravel::now().timestamp();
 
     let agency_id = params.agency.id;
@@ -410,13 +401,14 @@ pub async fn create_walk_in_visit(
     let source = params.source;
 
     let (mut visit, created_members, event, email_jobs) = db::transaction(async |_| {
+        let visit_code = generate_unique_visit_code().await?;
         let visit = create!(Visit {
             agency_id,
             department_id,
             location_id,
             meeting_room_id: None::<Uuid>,
             host_user_id,
-            visit_code: visit_code.clone(),
+            visit_code,
             tracking_token_hash: None::<String>,
             visit_kind: VisitKind::WalkIn,
             party_type,

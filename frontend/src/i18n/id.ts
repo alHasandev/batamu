@@ -154,7 +154,7 @@ export const id = {
       "Pilih OPD tujuan untuk kunjungan individu atau rombongan.",
     searchPlaceholder: "Contoh: Diskominfo",
     trackBarTitle: "Sudah Mengajukan Kunjungan?",
-    trackCodePlaceholder: "Contoh: VST-20261210-000123",
+    trackCodePlaceholder: "Contoh: BJM-2026120123",
     trackTokenPlaceholder: "Token Pelacakan Rahasia",
     trackSubmit: "Lacak Tiket Kunjungan",
     selectAgencyAction: "Ajukan Kunjungan",

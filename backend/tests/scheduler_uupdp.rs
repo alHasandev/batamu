@@ -225,7 +225,7 @@ async fn anonymize_expired_pii_scrubs_db_deletes_s3_objects_logs_audit_and_prese
     .for_agency_department(&agency, &dept)
     .with_pii(raw_phone, raw_nik)
     .status(VisitStatus::CheckedOut) {
-        visit_code: "VST-OLD001",
+        visit_code: "BJM-2026120601",
         tracking_token_hash: Some(pii::hash_tracking_token(&raw_token)),
         visitor_name: "Siti Retensi",
         visitor_email: Some(raw_email.to_owned()),
@@ -260,7 +260,7 @@ async fn anonymize_expired_pii_scrubs_db_deletes_s3_objects_logs_audit_and_prese
         template: "visit_approved",
         payload_json: json!({
             "visit_id": expired_visit.id,
-            "visit_code": "VST-OLD001",
+            "visit_code": "BJM-2026120601",
             "visitor_name": "Siti Retensi"
         }),
         status: NotificationStatus::Sent,
@@ -272,7 +272,7 @@ async fn anonymize_expired_pii_scrubs_db_deletes_s3_objects_logs_audit_and_prese
     .for_agency_department(&agency, &dept)
     .with_pii("081355556666", "3273010101990022")
     .status(VisitStatus::CheckedOut) {
-        visit_code: "VST-NEW001",
+        visit_code: "BJM-2026120602",
         visitor_name: "Budi Aktif",
         actual_guest_count: Some(2),
     })
@@ -286,7 +286,7 @@ async fn anonymize_expired_pii_scrubs_db_deletes_s3_objects_logs_audit_and_prese
     set_visit_created_at(fresh_visit.id, fixed_now.minus(10.days())).await?;
 
     // Public tracking works before anonymization
-    app.get(format!("/api/v1/public/visits/VST-OLD001?token={raw_token}"))
+    app.get(format!("/api/v1/public/visits/BJM-2026120601?token={raw_token}"))
         .await
         .assert_ok();
 
@@ -320,7 +320,7 @@ async fn anonymize_expired_pii_scrubs_db_deletes_s3_objects_logs_audit_and_prese
     assert_eq!(expired_visit.anonymized_at, Some(fixed_now));
     assert_eq!(expired_visit.actual_guest_count, Some(3));
 
-    app.get(format!("/api/v1/public/visits/VST-OLD001?token={raw_token}"))
+    app.get(format!("/api/v1/public/visits/BJM-2026120601?token={raw_token}"))
         .await
         .assert_not_found();
 

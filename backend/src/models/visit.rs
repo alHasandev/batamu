@@ -224,6 +224,7 @@ impl VisitFactory {
         let phone = "081234567890";
         let nik = "3273010101900001";
         let tracking_token = pii::generate_tracking_token().expect("OS RNG must generate token");
+        static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
         let start = fake.future(1.day());
         let end = start + 1.hour();
 
@@ -233,7 +234,10 @@ impl VisitFactory {
             location_id: None::<Uuid>,
             meeting_room_id: None::<Uuid>,
             host_user_id: None::<Uuid>,
-            visit_code: format!("VST-{}", fake.unique().alphanumeric(8).to_uppercase()),
+            visit_code: format!(
+                "BJM-209901{:04}",
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ),
             tracking_token_hash: Some(pii::hash_tracking_token(&tracking_token)),
             visit_kind: VisitKind::Scheduled,
             party_type: PartyType::Individual,

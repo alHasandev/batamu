@@ -74,9 +74,9 @@ Perintah `./backend db:seed --force` (atau otomatis saat `SEED_DEMO=true`) mengi
   - `DISKOMINFO` — *Pos Layanan Command Center*: **`654321`**
   - `BAPPEDA` — *Lobi Utama Gedung Bappeda*: **`246810`**
 - **10 Kunjungan Demo** di berbagai status (`submitted`, `approved`, `rescheduled`, `checked_in`, `checked_out`, `rejected`, `cancelled`, `expired`, `auto_closed_unreported`), termasuk tautan pelacakan langsung:
-  - `/lacak/VST-20261211-DKI001?token=demo-token-diskominfo-approved-001` (Rombongan `Disetujui` + Tiket QR)
-  - `/lacak/VST-20261211-DKI003?token=demo-token-diskominfo-rescheduled-003` (`Perlu Konfirmasi Jadwal Baru`)
-  - `/lacak/VST-20261211-BPD002?token=demo-token-bappeda-approved-002` (Rombongan Bappeda `Disetujui`)
+  - `/lacak/BJM-2026120001?token=demo-token-diskominfo-approved-001` (Rombongan `Disetujui` + Tiket QR)
+  - `/lacak/BJM-2026120003?token=demo-token-diskominfo-rescheduled-003` (`Perlu Konfirmasi Jadwal Baru`)
+  - `/lacak/BJM-2026120009?token=demo-token-bappeda-approved-002` (Rombongan Bappeda `Disetujui`)
 
 ---
 
@@ -112,4 +112,4 @@ Seluruh pemeriksaan kode & paket berikut lulus setelah perubahan kode terakhir:
    - `nsh package --target web`: menghasilkan `frontend/.nsh/out/Portal Tamu Digital` (**6.5 MB** laporan bundler).
    - `nsh package --target macos`: menghasilkan aplikasi Desktop `frontend/.nsh/out/Portal Tamu Digital.app` (**18 MB** di disk).
 3. **Riwayat Verifikasi End-to-End Docker Compose (Baseline Fase 1 MVP, `:8080`, `:8000`, `:8025`, External S3 `:9000`)**:
-   - Sebelum pembaruan Fase 2, seluruh 7 layanan (`postgres`, `rustfs` profil `local-s3`, `mailpit`, `backend`, `worker`, `scheduler`, `caddy`) telah terverifikasi `Up` / `healthy`, `db:seed --force` idempoten, serta alur penuh E2E Caddy `:8080` dan render browser (`/`, `/opd/diskominfo`, `/lacak/VST-20261211-DKI001?token=demo-token-diskominfo-approved-001`, `/kiosk`, `/masuk`) lulus tanpa galat konsol ataupun gagal muat aset. *(Rebuild kontainer Docker untuk skema/fitur Fase 2 dapat dijalankan ulang dengan `docker compose up -d --build` sebelum rilis).*
+   - Sebelum pembaruan Fase 2, seluruh 7 layanan (`postgres`, `rustfs` profil `local-s3`, `mailpit`, `backend`, `worker`, `scheduler`, `caddy`) telah terverifikasi `Up` / `healthy`, `db:seed --force` idempoten, serta alur penuh E2E Caddy `:8080` dan render browser (`/`, `/opd/diskominfo`, `/lacak/BJM-2026120001?token=demo-token-diskominfo-approved-001`, `/kiosk`, `/masuk`) lulus tanpa galat konsol ataupun gagal muat aset. *(Rebuild kontainer Docker untuk skema/fitur Fase 2 dapat dijalankan ulang dengan `docker compose up -d --build` sebelum rilis).*

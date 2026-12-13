@@ -339,7 +339,7 @@ async fn agency_exports_generate_valid_csv_xlsx_and_pdf_with_kop_logo_and_audit_
     .for_host(&host)
     .with_pii(raw_phone, raw_nik)
     .status(VisitStatus::CheckedOut) {
-        visit_code: "VST-EXP00001",
+        visit_code: "BJM-2026120603",
         visitor_name: "Budi Hartono",
         visitor_origin: Some("=1+1".to_owned()),
         visitor_email: Some(raw_email.to_owned()),
@@ -389,7 +389,7 @@ async fn agency_exports_generate_valid_csv_xlsx_and_pdf_with_kop_logo_and_audit_
 
     let csv_text = csv_res.text();
     assert!(csv_text.contains("visit_code,tanggal_kunjungan"));
-    assert!(csv_text.contains("VST-EXP00001"));
+    assert!(csv_text.contains("BJM-2026120603"));
     assert!(csv_text.contains("Budi Hartono"));
     assert!(csv_text.contains("'=1+1"));
     assert!(csv_text.contains(&pii::mask_phone(raw_phone)));
@@ -408,7 +408,7 @@ async fn agency_exports_generate_valid_csv_xlsx_and_pdf_with_kop_logo_and_audit_
     assert!(exec_csv_text.contains("bagian,kategori,total_kunjungan"));
     assert!(exec_csv_text.contains("RINGKASAN,Total OPD,1,1,0,1,0"));
     assert!(!exec_csv_text.contains("Budi Hartono"));
-    assert!(!exec_csv_text.contains("VST-EXP00001"));
+    assert!(!exec_csv_text.contains("BJM-2026120603"));
 
     // 2. XLSX download via HTTP + binary Zip/XML verification
     let xlsx_filename = format!("laporan-kunjungan-diskominfo-export-{today_stamp}.xlsx");

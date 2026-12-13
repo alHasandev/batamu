@@ -72,7 +72,7 @@ function makeVisit(overrides: Record<string, unknown> = {}) {
     location_id: LOC_LOBI.id,
     meeting_room_id: null,
     host_user_id: HOST_BUDI.id,
-    visit_code: "VST-20261214-000101",
+    visit_code: "BJM-2026120101",
     visit_kind: "scheduled",
     party_type: "group",
     status: "rescheduled",
@@ -148,9 +148,9 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           status: 201,
           body: {
             visit: makeVisit({ status: "submitted" }),
-            visit_code: "VST-20261214-000101",
+            visit_code: "BJM-2026120101",
             tracking_token: "tok-rahasia-001",
-            tracking_url: "/lacak/VST-20261214-000101?token=tok-rahasia-001",
+            tracking_url: "/lacak/BJM-2026120101?token=tok-rahasia-001",
             members: [
               { id: "m1", full_name: "Andi Staf", title_or_role: "Analis", checked_in: false },
             ],
@@ -163,7 +163,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           },
         };
       },
-      [`GET ${BASE}/public/visits/VST-20261214-000101*`]: () => ({
+      [`GET ${BASE}/public/visits/BJM-2026120101*`]: () => ({
         body: {
           data: makeVisit({ status: currentStatus }),
           agency: AGENCY_DISKOMINFO,
@@ -180,7 +180,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           survey: null,
         },
       }),
-      [`POST ${BASE}/public/visits/VST-20261214-000101/confirm-reschedule`]: () => {
+      [`POST ${BASE}/public/visits/BJM-2026120101/confirm-reschedule`]: () => {
         currentStatus = "approved";
         return {
           body: {
@@ -200,7 +200,7 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
           },
         };
       },
-      [`POST ${BASE}/public/visits/VST-20261214-000101/cancel`]: () => {
+      [`POST ${BASE}/public/visits/BJM-2026120101/cancel`]: () => {
         currentStatus = "cancelled";
         return {
           body: {
@@ -259,12 +259,12 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
   await app.press("id:visit-submit-btn");
 
   await app.waitFor("text:Permohonan Kunjungan Berhasil Dikirim");
-  expect(app.texts()).toContain("VST-20261214-000101");
+  expect(app.texts()).toContain("BJM-2026120101");
   expect(app.texts()).toContain("Peringatan Jadwal (Non-Blocking)");
 
   // Copy tracking link & navigate to tracking ticket page
   await app.press("Salin Tautan Pelacakan");
-  expect(app.clipboard()).toBe("/lacak/VST-20261214-000101?token=tok-rahasia-001");
+  expect(app.clipboard()).toBe("/lacak/BJM-2026120101?token=tok-rahasia-001");
 
   await app.press("id:visit-open-tracking-btn");
   await app.waitFor("id:track-confirm-reschedule-btn");
@@ -276,8 +276,8 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
   await app.press("id:track-open-pass-btn");
   await app.press("id:track-download-png-btn");
   expect(app.openedUrls()).toEqual([
-    `${BASE}/public/visits/VST-20261214-000101/pass?token=tok-rahasia-001`,
-    `${BASE}/public/visits/VST-20261214-000101/qr?token=tok-rahasia-001&format=png`,
+    `${BASE}/public/visits/BJM-2026120101/pass?token=tok-rahasia-001`,
+    `${BASE}/public/visits/BJM-2026120101/qr?token=tok-rahasia-001&format=png`,
   ]);
 
   // Cancel visit via modal
@@ -319,7 +319,7 @@ test("mode kiosk: unlock PIN Lokasi, scan QR check-in dengan auto-reset countdow
         };
       },
       [`POST ${BASE}/kiosk/scan`]: (req) => {
-        expect(req.body).toContain("VST-20261214-000101");
+        expect(req.body).toContain("BJM-2026120101");
         return {
           body: {
             action: "checked_in",
@@ -342,7 +342,7 @@ test("mode kiosk: unlock PIN Lokasi, scan QR check-in dengan auto-reset countdow
   // Open QR scan touch flow & submit
   await app.press("id:kiosk-open-scan-btn");
   await app.waitFor("id:kiosk-scan-code-input");
-  await app.type("id:kiosk-scan-code-input", "PORTAL-TAMU:VST-20261214-000101");
+  await app.type("id:kiosk-scan-code-input", "PORTAL-TAMU:BJM-2026120101");
   await app.press("id:kiosk-scan-submit");
 
   await app.waitFor("text:Pendaftaran / Pemindaian Berhasil");
@@ -424,7 +424,7 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
           status: 201,
           body: {
             data: makeVisit({
-              visit_code: "VST-20261214-000102",
+              visit_code: "BJM-2026120102",
               visitor_name: "Tamu Walkin Lobi",
               visit_kind: "walk_in",
               status: "checked_in",
@@ -453,7 +453,7 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
   await app.press("Batal");
 
   // Simulate USB HID scan & submit
-  await app.type("id:recep-scanner-input", "PORTAL-TAMU:VST-20261214-000101");
+  await app.type("id:recep-scanner-input", "PORTAL-TAMU:BJM-2026120101");
   await app.press("id:recep-scanner-submit");
 
   await app.waitFor("id:recep-confirm-checkin-btn");
@@ -462,9 +462,9 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
   await app.type("id:recep-badge-number", "KT-088");
   await app.press("id:recep-confirm-checkin-btn");
 
-  await app.waitFor("id:recep-checkout-VST-20261214-000101");
-  await app.press("id:recep-checkout-VST-20261214-000101");
-  await app.waitFor("text:Check-out VST-20261214-000101 (Rina Kartika) selesai.");
+  await app.waitFor("id:recep-checkout-BJM-2026120101");
+  await app.press("id:recep-checkout-BJM-2026120101");
+  await app.waitFor("text:Check-out BJM-2026120101 (Rina Kartika) selesai.");
 
   // Quick Walk-in modal
   await app.press("id:recep-open-walkin-btn");
@@ -472,7 +472,7 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
   await app.type("id:recep-walkin-name", "Tamu Walkin Lobi");
   await app.type("id:recep-walkin-badge", "KT-099");
   await app.press("id:recep-walkin-submit");
-  await app.waitFor("text:Tamu Langsung VST-20261214-000102 (Tamu Walkin Lobi) tercatat check-in.");
+  await app.waitFor("text:Tamu Langsung BJM-2026120102 (Tamu Walkin Lobi) tercatat check-in.");
 });
 
 test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan tolak beralasan wajib", async () => {
@@ -517,7 +517,7 @@ test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan
               user_id: HOST_BUDI.id,
               channel: "in_app",
               template: "visit.submitted",
-              payload_json: { visit_code: "VST-20261214-000101", visitor_name: "Rina Kartika" },
+              payload_json: { visit_code: "BJM-2026120101", visitor_name: "Rina Kartika" },
               status: "sent",
               read_at: null,
               sent_at: "2026-12-10T04:00:00Z",
@@ -535,7 +535,7 @@ test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan
             user_id: HOST_BUDI.id,
             channel: "in_app",
             template: "visit.submitted",
-            payload_json: { visit_code: "VST-20261214-000101", visitor_name: "Rina Kartika" },
+            payload_json: { visit_code: "BJM-2026120101", visitor_name: "Rina Kartika" },
             status: "sent",
             read_at: "2026-12-10T05:00:00Z",
             sent_at: "2026-12-10T04:00:00Z",
@@ -600,7 +600,7 @@ test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan
 
   // Check Notifications bell & mark read
   await app.press("id:header-notifications-btn");
-  await app.waitFor("text:Permohonan Baru VST-20261214-000101");
+  await app.waitFor("text:Permohonan Baru BJM-2026120101");
   await app.press("Tandai Dibaca");
   await app.waitFor("text:Dibaca");
   await app.press("Tutup");
@@ -616,7 +616,7 @@ test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan
   await app.waitFor("id:approver-confirm-reject-btn");
   await app.type("id:approver-reject-reason-input", "Pimpinan unit kerja sedang dinas luar");
   await app.press("id:approver-confirm-reject-btn");
-  await app.waitFor("text:Permohonan VST-20261214-000101 telah ditolak.");
+  await app.waitFor("text:Permohonan BJM-2026120101 telah ditolak.");
 });
 
 test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data, dan tata kelola portal induk", async () => {
@@ -711,7 +711,7 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
         return {
           body: {
             visit_id: "vvvvvvvv-1111-4111-8111-111111111111",
-            visit_code: "VST-20261214-000101",
+            visit_code: "BJM-2026120101",
             visitor_phone: "08123456789",
             id_doc_type: "ktp",
             id_doc_number: "3211010101900004",
@@ -789,8 +789,8 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
 
   // Unmask PII with reason
   await app.press("id:admin-tab-visits");
-  await app.waitFor("id:admin-unmask-VST-20261214-000101");
-  await app.press("id:admin-unmask-VST-20261214-000101");
+  await app.waitFor("id:admin-unmask-BJM-2026120101");
+  await app.press("id:admin-unmask-BJM-2026120101");
   await app.waitFor("id:admin-confirm-unmask-btn");
   await app.type("id:admin-unmask-reason-input", "Verifikasi petugas pos");
   await app.press("id:admin-confirm-unmask-btn");
@@ -1042,12 +1042,12 @@ test("layout responsif mobile dan alur CRUD master data + pelimpahan + buat admi
   await mobileTuApp.press("id:approver-action-delegate");
   await mobileTuApp.waitFor("id:approver-confirm-delegate-btn");
   await mobileTuApp.press("id:approver-confirm-delegate-btn");
-  await mobileTuApp.waitFor("text:Kunjungan VST-20261214-000101 berhasil dialihkan.");
+  await mobileTuApp.waitFor("text:Kunjungan BJM-2026120101 berhasil dialihkan.");
 
   await mobileTuApp.press("id:approver-action-approve");
   await mobileTuApp.waitFor("id:approver-confirm-approve-btn");
   await mobileTuApp.press("id:approver-confirm-approve-btn");
-  await mobileTuApp.waitFor("text:Permohonan VST-20261214-000101 disetujui. Tiket QR siap digunakan Tamu.");
+  await mobileTuApp.waitFor("text:Permohonan BJM-2026120101 disetujui. Tiket QR siap digunakan Tamu.");
 
   // Part 2: Admin OPD Master Data CRUD + Settings PUT + Parent Initial Admin Creation
   const crudApp = await open("./App.tsx", {
@@ -1234,9 +1234,9 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
       [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-ikm-1" } },
       [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
       [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
-      [`GET ${BASE}/public/visits/VST-20261210-IKM999*`]: () => ({
+      [`GET ${BASE}/public/visits/BJM-2026120999*`]: () => ({
         body: {
-          data: makeVisit({ visit_code: "VST-20261210-IKM999", status: "checked_out" }),
+          data: makeVisit({ visit_code: "BJM-2026120999", status: "checked_out" }),
           agency: AGENCY_DISKOMINFO,
           department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
           location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
@@ -1251,7 +1251,7 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
           survey: submittedSurvey,
         },
       }),
-      [`POST ${BASE}/public/visits/VST-20261210-IKM999/survey`]: (req) => {
+      [`POST ${BASE}/public/visits/BJM-2026120999/survey`]: (req) => {
         expect(req.body).toContain("Pelayanan sangat memuaskan");
         submittedSurvey = {
           id: "surv-1",
@@ -1275,7 +1275,7 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
         return {
           status: 201,
           body: {
-            data: makeVisit({ visit_code: "VST-20261210-IKM999", status: "checked_out" }),
+            data: makeVisit({ visit_code: "BJM-2026120999", status: "checked_out" }),
             agency: AGENCY_DISKOMINFO,
             department: { id: DEPT_SPBE.id, parent_id: null, name: DEPT_SPBE.name, code: DEPT_SPBE.code },
             location: { id: LOC_LOBI.id, name: LOC_LOBI.name, address: LOC_LOBI.address },
@@ -1298,7 +1298,7 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
   await app.waitFor("id:track-code-input");
   await app.press("id:track-lookup-btn");
   await app.waitFor("text:Masukkan kode kunjungan dan token pelacakan.");
-  await app.type("id:track-code-input", "VST-20261210-IKM999");
+  await app.type("id:track-code-input", "BJM-2026120999");
   await app.type("id:track-token-input", "tok-ikm-999");
   await app.press("id:track-lookup-btn");
 
@@ -1495,7 +1495,7 @@ test("manajemen ruang rapat dan protokol tamu VIP: CRUD admin OPD dan penetapan 
   await tuApp.type("id:approver-proto-parking-input", "VIP-A1");
   await tuApp.type("id:approver-proto-notes-input", "Sambut di lobi utama.");
   await tuApp.press("id:approver-save-protocol-btn");
-  await tuApp.waitFor("text:Protokol VIP & Ruang Rapat untuk VST-20261214-000101 berhasil diperbarui.");
+  await tuApp.waitFor("text:Protokol VIP & Ruang Rapat untuk BJM-2026120101 berhasil diperbarui.");
 });
 
 test("SSO Banjarmasin Pintar: tombol masuk pegawai + pesan galat SSO dan isi otomatis tamu publik tanpa sesi staf", async () => {

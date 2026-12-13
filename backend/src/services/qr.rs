@@ -94,19 +94,19 @@ mod tests {
 
     #[test]
     fn extracts_visit_code_from_raw_prefix_and_tracking_url() {
-        assert_eq!(extract_visit_code("  vst-20261210-abcd12 "), "VST-20261210-ABCD12");
-        assert_eq!(extract_visit_code("ptd:VST-20261210-ABCD12"), "VST-20261210-ABCD12");
+        assert_eq!(extract_visit_code("  bjm-2026120606 "), "BJM-2026120606");
+        assert_eq!(extract_visit_code("ptd:BJM-2026120606"), "BJM-2026120606");
         assert_eq!(
-            extract_visit_code("https://batamu.banjarmasinkota.go.id/lacak/vst-20261210-abcd12?token=secret123"),
-            "VST-20261210-ABCD12"
+            extract_visit_code("https://batamu.banjarmasinkota.go.id/lacak/bjm-2026120606?token=secret123"),
+            "BJM-2026120606"
         );
-        assert_eq!(extract_visit_code("/lacak/VST-123/qr"), "VST-123");
+        assert_eq!(extract_visit_code("/lacak/BJM-123/qr"), "BJM-123");
     }
 
     #[test]
     fn renders_valid_svg_and_png_payloads() {
-        let payload = build_visit_qr_payload("vst-20261210-123456");
-        assert_eq!(payload, "VST-20261210-123456");
+        let payload = build_visit_qr_payload("bjm-2026123456");
+        assert_eq!(payload, "BJM-2026123456");
 
         let svg_doc = render_svg(&payload).expect("svg should render");
         assert!(svg_doc.contains("<svg"));

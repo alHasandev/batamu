@@ -15,7 +15,7 @@ async fn public_visitor_can_submit_ikm_survey_after_checkout_and_rejects_invalid
     let visit_approved = create!(Visit::factory()
     .for_agency_department(&agency, &dept)
     .status(VisitStatus::Approved) {
-        visit_code: "VST-20261211-IKM001".to_owned(),
+        visit_code: "BJM-2026120001".to_owned(),
         tracking_token_hash: Some(pii::hash_tracking_token(token_approved)),
     })
     .await?;
@@ -52,7 +52,7 @@ async fn public_visitor_can_submit_ikm_survey_after_checkout_and_rejects_invalid
     let visit_done = create!(Visit::factory()
     .for_agency_department(&agency, &dept)
     .status(VisitStatus::CheckedOut) {
-        visit_code: "VST-20261211-IKM002".to_owned(),
+        visit_code: "BJM-2026120002".to_owned(),
         tracking_token_hash: Some(pii::hash_tracking_token(token_done)),
     })
     .await?;

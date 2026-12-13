@@ -385,3 +385,25 @@ async fn public_tracking_qr_confirm_reschedule_and_cancel_enforce_token_and_stat
 
     Ok(())
 }
+
+#[laravel::test]
+async fn monthly_visit_codes_skip_existing_numbers_and_reset_each_month(_app: Application) -> laravel::Result<()> {
+    use laravel::db;
+    create!(Visit::factory() { visit_code: "BJM-2026120001".to_owned() }).await?;
+    let dec = db::query!("SELECT next_visit_code('202612')")
+        .scalar::<String>()
+        .await?;
+    let jan = db::query!("SELECT next_visit_code('202701')")
+        .scalar::<String>()
+        .await?;
+    assert_eq!(dec.as_deref(), Some("BJM-2026120002"));
+    assert_eq!(jan.as_deref(), Some("BJM-2027010001"));
+    db::query!("UPDATE visit_code_counters SET last_number = 9999 WHERE period = '202612'")
+        .update()
+        .await?;
+    let full = db::query!("SELECT next_visit_code('202612') IS NULL")
+        .scalar::<bool>()
+        .await?;
+    assert_eq!(full, Some(true));
+    Ok(())
+}
