@@ -12,7 +12,7 @@ Dokumen ini melengkapi [docs/OPERATIONS.md](OPERATIONS.md) untuk kebutuhan distr
 | :--- | :--- | :--- |
 | `name` | `Batamu` | Nama aplikasi pada OS & installer |
 | `id` | `go.id.portaltamudigital` | Bundle ID macOS/iOS & Application ID Android |
-| `version` / `build` | `0.2.0` / `2` | Naikkan `build` setiap kali rilis toko/MDM |
+| `version` / `build` | `0.3.0` / `3` | Naikkan `build` setiap kali rilis toko/MDM |
 | `schemes` | `["portaltamu"]` | Deep-link URI untuk callback SSO Banjarmasin Pintar (`portaltamu://sso-callback`) |
 
 ---

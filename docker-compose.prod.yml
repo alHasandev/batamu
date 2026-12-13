@@ -78,7 +78,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    image: portal-tamu-backend:${APP_VERSION:-0.2.0}
+    image: portal-tamu-backend:${APP_VERSION:-0.3.0}
     container_name: portal-tamu-backend-prod
     restart: always
     logging: *default-logging
@@ -101,7 +101,7 @@ services:
       retries: 6
 
   worker:
-    image: portal-tamu-backend:${APP_VERSION:-0.2.0}
+    image: portal-tamu-backend:${APP_VERSION:-0.3.0}
     pull_policy: never
     container_name: portal-tamu-worker-prod
     restart: always
@@ -123,7 +123,7 @@ services:
       retries: 3
 
   scheduler:
-    image: portal-tamu-backend:${APP_VERSION:-0.2.0}
+    image: portal-tamu-backend:${APP_VERSION:-0.3.0}
     pull_policy: never
     container_name: portal-tamu-scheduler-prod
     restart: always

@@ -1634,7 +1634,7 @@ test("aplikasi native macOS: deep-link portaltamu://sso-callback & Pengaturan Se
       },
       [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
       [`GET ${CUSTOM_BASE}/health`]: {
-        body: { status: "ok", service: "portal-tamu-digital", version: "0.2.0" },
+        body: { status: "ok", service: "portal-tamu-digital", version: "0.3.0" },
       },
       [`GET ${CUSTOM_BASE}/auth/csrf`]: { body: { csrf_token: "csrf-custom-1" } },
       [`GET ${CUSTOM_BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
@@ -1653,7 +1653,7 @@ test("aplikasi native macOS: deep-link portaltamu://sso-callback & Pengaturan Se
   await macApp.clear("id:server-settings-url-input");
   await macApp.type("id:server-settings-url-input", "https://batamu.banjarmasinkota.go.id");
   await macApp.press("id:server-settings-test-btn");
-  await macApp.waitFor("text:Terhubung ke portal-tamu-digital (status: ok, versi: 0.2.0).");
+  await macApp.waitFor("text:Terhubung ke portal-tamu-digital (status: ok, versi: 0.3.0).");
 
   await macApp.press("id:server-settings-save-btn");
   await macApp.waitUntil(() => macApp.storage()["portal_tamu.api_base_url"] === CUSTOM_BASE);
