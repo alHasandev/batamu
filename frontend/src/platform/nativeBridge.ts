@@ -16,7 +16,7 @@ export function setupNativeBridge(actions: NativeBridgeActions): () => void {
     try {
       Menu.setApplicationMenu([
         {
-          label: "Portal Tamu Digital",
+          label: "Batamu",
           submenu: [
             { role: "about" },
             { type: "separator" },

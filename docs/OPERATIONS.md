@@ -1,6 +1,6 @@
-# Panduan Operasional & Deployment Produksi — Portal Tamu Digital Multi-OPD
+# Panduan Operasional & Deployment Produksi — Batamu
 
-Dokumen ini menjadi rujukan operasional standar (*runbook*) untuk men-deploy, mengonfigurasi, memelihara, dan mencadangkan aplikasi **Portal Tamu Digital Multi-OPD** pada lingkungan staging maupun produksi.
+Dokumen ini menjadi rujukan operasional standar (*runbook*) untuk men-deploy, mengonfigurasi, memelihara, dan mencadangkan aplikasi **Batamu** pada lingkungan staging maupun produksi.
 
 ---
 
@@ -29,11 +29,11 @@ Salin `.env.example` menjadi `.env` di host/server dan sesuaikan seluruh nilai s
 ### Variabel Wajib Produksi
 
 ```ini
-APP_NAME="Portal Tamu Digital"
+APP_NAME="Batamu"
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://tamu.pemda.go.id
-DOCKER_APP_URL=https://tamu.pemda.go.id
+APP_URL=https://batamu.banjarmasinkota.go.id
+DOCKER_APP_URL=https://batamu.banjarmasinkota.go.id
 
 # Kunci sesi & enkripsi cookie Laravel (generate dengan `./backend key:generate --show`)
 APP_KEY=base64:GANTI_DENGAN_HASIL_KEY_GENERATE
@@ -46,9 +46,9 @@ SEED_DEMO=false
 
 # Reverse Proxy & Keamanan Host / CORS
 TRUSTED_PROXIES=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
-TRUSTED_HOSTS=tamu.pemda.go.id,*.tamu.pemda.go.id,backend
-FRONTEND_ORIGIN=https://tamu.pemda.go.id
-CORS_ALLOWED_ORIGINS=https://tamu.pemda.go.id
+TRUSTED_HOSTS=batamu.banjarmasinkota.go.id,*.batamu.banjarmasinkota.go.id,backend
+FRONTEND_ORIGIN=https://batamu.banjarmasinkota.go.id
+CORS_ALLOWED_ORIGINS=https://batamu.banjarmasinkota.go.id
 
 # Database PostgreSQL 16 (gunakan kata sandi kuat & SSL di luar jaringan lokal)
 DB_CONNECTION=postgres
@@ -80,7 +80,7 @@ MAIL_ENCRYPTION=starttls
 MAIL_USERNAME=portal-tamu@pemda.go.id
 MAIL_PASSWORD=KATA_SANDI_SMTP_RAHASIA
 MAIL_FROM_ADDRESS=no-reply@pemda.go.id
-MAIL_FROM_NAME="Portal Tamu Digital"
+MAIL_FROM_NAME="Batamu"
 
 # Driver WhatsApp (masih 'stub' — aktivasi WhatsApp Cloud/gateway berada di backlog berikutnya)
 WHATSAPP_DRIVER=stub
@@ -91,7 +91,7 @@ SSO_BP_PROVIDER_NAME="Banjarmasin Pintar"
 SSO_BP_ISSUER_URL=https://sso.banjarmasinkota.go.id
 SSO_BP_CLIENT_ID=GANTI_CLIENT_ID_SSO
 SSO_BP_CLIENT_SECRET=GANTI_CLIENT_SECRET_SSO
-SSO_BP_REDIRECT_URI=https://tamu.pemda.go.id/api/v1/auth/sso/banjarmasin-pintar/callback
+SSO_BP_REDIRECT_URI=https://batamu.banjarmasinkota.go.id/api/v1/auth/sso/banjarmasin-pintar/callback
 SSO_BP_SCOPES="openid profile email"
 SSO_BP_ALLOW_GUEST_AUTOFILL=true
 ```
@@ -161,7 +161,7 @@ Layanan `worker` dan `scheduler` di `docker-compose.yml` sudah otomatis menjalan
    ```ini
    # /etc/systemd/system/portal-tamu-worker.service
    [Unit]
-   Description=Portal Tamu Digital Queue Worker
+   Description=Batamu Queue Worker
    After=network.target postgresql.service
 
    [Service]
@@ -235,7 +235,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production up -d --bui
 Cuplikan blok utama [`Caddyfile.production`](../Caddyfile.production):
 
 ```caddyfile
-tamu.pemda.go.id {
+batamu.banjarmasinkota.go.id {
 	encode zstd gzip
 
 	header {

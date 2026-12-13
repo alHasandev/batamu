@@ -193,6 +193,7 @@ export function AppShell(props: {
                 {id.app.governmentBanner}
               </Text>
               <Text class="text-xl font-bold text-white">{id.app.title}</Text>
+              <Text class="text-sm text-white">{id.app.subtitle}</Text>
             </Button>
 
             <View class="flex-row flex-wrap items-center gap-2">
@@ -342,7 +343,7 @@ export function AppShell(props: {
           <View class="max-w-[1280px] w-full self-center flex-row flex-wrap items-center justify-between gap-2">
             <Text class="text-[11px] text-slate-600">{id.app.footerNote}</Text>
             <Text class="text-[11px] font-semibold text-slate-500">
-              {id.app.title} · Multi-OPD
+              {id.app.title} · Pemerintah Kota Banjarmasin
             </Text>
           </View>
         </View>

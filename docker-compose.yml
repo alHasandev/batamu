@@ -1,5 +1,5 @@
 x-backend-env: &backend-env
-  APP_NAME: ${APP_NAME:-Portal Tamu Digital}
+  APP_NAME: ${APP_NAME:-Batamu}
   APP_ENV: ${APP_ENV:-local}
   APP_DEBUG: ${APP_DEBUG:-false}
   APP_URL: ${DOCKER_APP_URL:-http://localhost:8080}
@@ -31,7 +31,7 @@ x-backend-env: &backend-env
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
   MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-none}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@portal-tamu.local}
-  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Portal Tamu Digital}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Batamu}
   WHATSAPP_DRIVER: ${WHATSAPP_DRIVER:-stub}
   SSO_BP_ENABLED: ${SSO_BP_ENABLED:-false}
   SSO_BP_PROVIDER_NAME: ${SSO_BP_PROVIDER_NAME:-Banjarmasin Pintar}
@@ -168,7 +168,7 @@ services:
       BACKEND_UPSTREAM: backend:8000
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - "./frontend/.nsh/out/Portal Tamu Digital:/srv/www:ro"
+      - "./frontend/.nsh/out/Batamu:/srv/www:ro"
 
 volumes:
   postgres-data:

@@ -5,7 +5,7 @@ x-logging: &default-logging
     max-file: "5"
 
 x-prod-backend-env: &prod-backend-env
-  APP_NAME: ${APP_NAME:-Portal Tamu Digital}
+  APP_NAME: ${APP_NAME:-Batamu}
   APP_ENV: production
   APP_DEBUG: "false"
   APP_URL: ${APP_URL:-https://${PUBLIC_DOMAIN:?PUBLIC_DOMAIN wajib diisi pada .env.production}}
@@ -40,7 +40,7 @@ x-prod-backend-env: &prod-backend-env
   MAIL_PASSWORD: ${MAIL_PASSWORD:-}
   MAIL_ENCRYPTION: ${MAIL_ENCRYPTION:-starttls}
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-no-reply@pemda.go.id}
-  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Portal Tamu Digital}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Batamu}
   WHATSAPP_DRIVER: ${WHATSAPP_DRIVER:-stub}
   SSO_BP_ENABLED: ${SSO_BP_ENABLED:-false}
   SSO_BP_PROVIDER_NAME: ${SSO_BP_PROVIDER_NAME:-Banjarmasin Pintar}
@@ -164,7 +164,7 @@ services:
       BACKEND_UPSTREAM: backend:8000
     volumes:
       - ./Caddyfile.production:/etc/caddy/Caddyfile:ro
-      - "${WEB_BUNDLE_DIR:-./frontend/.nsh/out/Portal Tamu Digital}:/srv/www:ro"
+      - "${WEB_BUNDLE_DIR:-./frontend/.nsh/out/Batamu}:/srv/www:ro"
       - caddy-data:/data
       - caddy-config:/config
     networks:

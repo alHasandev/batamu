@@ -496,7 +496,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
                     "phone": "(022) 4201234",
                     "email": "sekretariat@diskominfo.local",
                     "website": "https://diskominfo.pemda.local",
-                    "footer_note": "Dokumen resmi DISKOMINFO — Portal Tamu Digital Multi-OPD (UU PDP)."
+                    "footer_note": "Dokumen resmi DISKOMINFO — Batamu (UU PDP)."
                 }),
                 operating_hours_json: standard_operating_hours("08:00", "16:00", "16:30"),
                 require_letter_for_group: true,
@@ -611,7 +611,7 @@ pub async fn seed_demo_portal() -> laravel::Result<()> {
                     "phone": "(022) 4205678",
                     "email": "tu@bappeda.local",
                     "website": "https://bappeda.pemda.local",
-                    "footer_note": "Dokumen resmi BAPPEDA — Portal Tamu Digital Multi-OPD (UU PDP)."
+                    "footer_note": "Dokumen resmi BAPPEDA — Batamu (UU PDP)."
                 }),
                 operating_hours_json: standard_operating_hours("07:30", "16:00", "16:30"),
                 require_letter_for_group: false,

@@ -1,9 +1,9 @@
 export const id = {
   app: {
-    title: "Portal Tamu Digital",
-    subtitle: "Layanan Kunjungan Digital Multi-OPD Pemerintahan",
+    title: "Batamu",
+    subtitle: "Buku Administrasi Tamu",
     parentPortal: "Portal Induk",
-    governmentBanner: "PORTAL LAYANAN KUNJUNGAN DIGITAL PEMERINTAHAN",
+    governmentBanner: "PEMERINTAH KOTA BANJARMASIN",
     footerNote:
       "Sesuai prinsip perlindungan data pribadi (UU PDP): data identitas terenkripsi dan dianonimkan otomatis setelah masa retensi berakhir.",
   },
@@ -302,8 +302,8 @@ export const id = {
       kode_otorisasi_kosong: "Kode otorisasi dari server SSO tidak diterima.",
       gagal_verifikasi: "Gagal memverifikasi token identitas ke server SSO Banjarmasin Pintar.",
       akun_tidak_terdaftar:
-        "Akun SSO Anda belum terdaftar sebagai Pegawai/Admin pada Portal Tamu Digital. Hubungi Admin OPD untuk mendaftarkan NIP/email dinas Anda.",
-      akun_nonaktif: "Akun pegawai Anda berstatus nonaktif di Portal Tamu Digital.",
+        "Akun SSO Anda belum terdaftar sebagai Pegawai/Admin pada Batamu. Hubungi Admin OPD untuk mendaftarkan NIP/email dinas Anda.",
+      akun_nonaktif: "Akun pegawai Anda berstatus nonaktif di Batamu.",
       konflik_tautan: "NIP atau email ini sudah tertaut ke akun SSO Banjarmasin Pintar yang berbeda.",
       autofill_nonaktif: "Fitur isi otomatis tamu publik via SSO sedang dinonaktifkan.",
     } as Record<string, string>,

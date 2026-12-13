@@ -1,6 +1,6 @@
-# Panduan Build & Rilis Native (Desktop & Android) — Portal Tamu Digital
+# Panduan Build & Rilis Native (Desktop & Android) — Batamu
 
-Aplikasi frontend **Portal Tamu Digital Multi-OPD** dibangun di atas **NSH** (`frontend/`), sehingga satu basis kode TypeScript/JSX yang sama dapat dikemas menjadi bundel **Web**, aplikasi **Desktop** (`macos`, `windows`, `linux`), dan aplikasi **Mobile/Tablet** (`android`, `ios`).
+Aplikasi frontend **Batamu** dibangun di atas **NSH** (`frontend/`), sehingga satu basis kode TypeScript/JSX yang sama dapat dikemas menjadi bundel **Web**, aplikasi **Desktop** (`macos`, `windows`, `linux`), dan aplikasi **Mobile/Tablet** (`android`, `ios`).
 
 Dokumen ini melengkapi [docs/OPERATIONS.md](OPERATIONS.md) untuk kebutuhan distribusi aplikasi Desktop Resepsionis/Admin dan Tablet Kiosk Lobi di instansi Pemerintah Kota Banjarmasin.
 
@@ -10,7 +10,7 @@ Dokumen ini melengkapi [docs/OPERATIONS.md](OPERATIONS.md) untuk kebutuhan distr
 
 | Properti | Nilai | Keterangan |
 | :--- | :--- | :--- |
-| `name` | `Portal Tamu Digital` | Nama aplikasi pada OS & installer |
+| `name` | `Batamu` | Nama aplikasi pada OS & installer |
 | `id` | `go.id.portaltamudigital` | Bundle ID macOS/iOS & Application ID Android |
 | `version` / `build` | `0.2.0` / `2` | Naikkan `build` setiap kali rilis toko/MDM |
 | `schemes` | `["portaltamu"]` | Deep-link URI untuk callback SSO Banjarmasin Pintar (`portaltamu://sso-callback`) |
@@ -24,7 +24,7 @@ Pada target **Web**, frontend otomatis menyelesaikan URL API melalui origin brow
 Pada target **Desktop & Android**:
 1. Saat aplikasi dibuka pertama kali, default backend mengarah ke `http://localhost:8000/api/v1`.
 2. Petugas atau Admin TI dapat menekan tombol **Pengaturan Server** di bilah atas aplikasi (atau di layar terkunci **Mode Kiosk**; pada Desktop juga tersedia melalui menu aplikasi **Pengaturan Server API...** / pintasan `Cmd/Ctrl + ,`).
-3. Masukkan alamat server produksi Pemda (misalnya `https://tamu.banjarmasinkota.go.id` — akhiran `/api/v1` ditambahkan otomatis), tekan **Uji Koneksi** (memanggil `GET /api/v1/health`), lalu tekan **Simpan**. URL disimpan persisten di `nsh/storage` dengan kunci `portal_tamu.api_base_url`.
+3. Masukkan alamat server produksi Pemda (misalnya `https://batamu.banjarmasinkota.go.id` — akhiran `/api/v1` ditambahkan otomatis), tekan **Uji Koneksi** (memanggil `GET /api/v1/health`), lalu tekan **Simpan**. URL disimpan persisten di `nsh/storage` dengan kunci `portal_tamu.api_base_url`.
 4. Untuk **SSO Banjarmasin Pintar** pada aplikasi native:
    - Aplikasi memanggil `/api/v1/auth/sso/banjarmasin-pintar/redirect` dengan `native_redirect=portaltamu://sso-callback`.
    - Setelah autentikasi OIDC selesai pada browser sistem, backend mengarahkan kembali ke `portaltamu://sso-callback?route=...` yang ditangkap `UrlScheme` dan diarahkan ke rute aplikasi terkait.
@@ -54,7 +54,7 @@ cd frontend
 nsh check
 nsh test
 nsh package --target web
-# Keluaran: frontend/.nsh/out/Portal Tamu Digital/
+# Keluaran: frontend/.nsh/out/Batamu/
 ```
 
 ### Desktop macOS (`.app` / `.dmg`)
@@ -90,14 +90,14 @@ nsh package --target android --format apk
 Untuk perangkat tablet lobi yang difungsikan khusus sebagai **Kiosk Mandiri OPD**:
 
 1. **Instalasi & Pengaturan Server**:
-   - Pasang APK `Portal Tamu Digital` (`go.id.portaltamudigital`) di tablet Android.
+   - Pasang APK `Batamu` (`go.id.portaltamudigital`) di tablet Android.
    - Buka **Mode Kiosk** -> tekan **Pengaturan Server** -> masukkan URL HTTPS instansi -> uji koneksi & simpan.
    - Buka kunci lokasi dengan **PIN Lokasi Kiosk** dari Admin OPD (hanya perlu sekali selama sesi tablet aktif atau hingga tablet dikunci ulang).
 2. **Aktifkan Screen Pinning / Lock Task Mode**:
    - **Tanpa MDM (Screen Pinning standar Android)**: aktifkan *App Pinning* pada **Setelan > Keamanan > Sematkan aplikasi**, buka aplikasi pada menu **Mode Kiosk**, lalu sematkan layar sehingga tamu tidak dapat berpindah aplikasi tanpa PIN perangkat.
    - **Dengan MDM / ADB Device Owner (Direkomendasikan untuk lobi permanen)**:
      ```bash
-     # Jadikan Portal Tamu Digital sebagai device-owner / izinkan lock task via MDM atau ADB (perangkat baru sebelum tambah akun Google):
+     # Jadikan Batamu sebagai device-owner / izinkan lock task via MDM atau ADB (perangkat baru sebelum tambah akun Google):
      adb shell dpm set-device-owner go.id.portaltamudigital/.DeviceAdminReceiver
      ```
      Atau konfigurasi daftar allow-list Lock Task Mode melalui konsol MDM Android Enterprise instansi.

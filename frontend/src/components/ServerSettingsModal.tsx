@@ -49,7 +49,7 @@ export function ServerSettingsModal(): JSX.Element {
       urlInput.set(normalized);
       const health = await checkHealth(normalized);
       statusSuccess.set(
-        `Terhubung ke ${health.service || "Portal Tamu Digital API"} (status: ${health.status}, versi: ${health.version}).`,
+        `Terhubung ke ${health.service || "Batamu API"} (status: ${health.status}, versi: ${health.version}).`,
       );
     } catch (err) {
       statusError.set(
@@ -128,7 +128,7 @@ export function ServerSettingsModal(): JSX.Element {
       }
     >
       <Text class="text-xs text-slate-600 leading-5">
-        Atur alamat server Laravel Rust Portal Tamu Digital untuk aplikasi Desktop/Android. Endpoint `/api/v1` akan ditambahkan otomatis jika belum dicantumkan.
+        Atur alamat server Batamu untuk aplikasi Desktop/Android. Endpoint `/api/v1` akan ditambahkan otomatis jika belum dicantumkan.
       </Text>
       <If when={Boolean(statusError())}>
         <AlertBanner tone="danger" message={statusError() ?? ""} />
@@ -141,7 +141,7 @@ export function ServerSettingsModal(): JSX.Element {
         label="Alamat Server Backend (HTTP / HTTPS)"
         required
         value={urlInput()}
-        placeholder="https://tamu.banjarmasinkota.go.id/api/v1"
+        placeholder="https://batamu.banjarmasinkota.go.id/api/v1"
         hint={`Aktif saat ini: ${resolveApiBaseUrl()}`}
         onChange={(v) => urlInput.set(v)}
       />

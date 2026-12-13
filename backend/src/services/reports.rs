@@ -1310,7 +1310,7 @@ fn extract_letterhead(agency: &Agency) -> LetterheadText {
     }
     let contact = contact_parts.join("  |  ");
     let footer_note = pick(&["footer_note"]).unwrap_or_else(|| {
-        "Dokumen resmi Portal Tamu Digital Multi-OPD — Data pribadi terlindungi sesuai UU No. 27 Tahun 2022 (UU PDP)."
+        "Dokumen resmi Batamu — Data pribadi terlindungi sesuai UU No. 27 Tahun 2022 (UU PDP)."
             .to_owned()
     });
 

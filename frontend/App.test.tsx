@@ -1502,7 +1502,7 @@ test("SSO Banjarmasin Pintar: tombol masuk pegawai + pesan galat SSO dan isi oto
 
   await loginApp.waitFor("id:login-sso-bp-btn");
   await loginApp.waitFor(
-    "text:Akun SSO Anda belum terdaftar sebagai Pegawai/Admin pada Portal Tamu Digital. Hubungi Admin OPD untuk mendaftarkan NIP/email dinas Anda.",
+    "text:Akun SSO Anda belum terdaftar sebagai Pegawai/Admin pada Batamu. Hubungi Admin OPD untuk mendaftarkan NIP/email dinas Anda.",
   );
   expect(loginApp.texts()).toContain("Masuk dengan SSO Banjarmasin Pintar");
 
@@ -1557,7 +1557,7 @@ test("SSO Banjarmasin Pintar: tombol masuk pegawai + pesan galat SSO dan isi oto
 });
 
 test("aplikasi native macOS: deep-link portaltamu://sso-callback & Pengaturan Server Backend API", async () => {
-  const CUSTOM_BASE = "https://tamu.banjarmasinkota.go.id/api/v1";
+  const CUSTOM_BASE = "https://batamu.banjarmasinkota.go.id/api/v1";
 
   const macApp = await open("./App.tsx", {
     platform: "macos",
@@ -1597,7 +1597,7 @@ test("aplikasi native macOS: deep-link portaltamu://sso-callback & Pengaturan Se
   await macApp.waitFor("id:server-settings-url-input");
 
   await macApp.clear("id:server-settings-url-input");
-  await macApp.type("id:server-settings-url-input", "https://tamu.banjarmasinkota.go.id");
+  await macApp.type("id:server-settings-url-input", "https://batamu.banjarmasinkota.go.id");
   await macApp.press("id:server-settings-test-btn");
   await macApp.waitFor("text:Terhubung ke portal-tamu-digital (status: ok, versi: 0.2.0).");
 

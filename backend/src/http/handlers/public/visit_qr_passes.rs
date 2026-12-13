@@ -142,7 +142,7 @@ pub async fn pass_html(Params(code): Params<String>, Query(query): Query<QrPassQ
 <body>
   <div class="card">
     <div class="head">
-      <small>Tiket Kunjungan Resmi • Portal Tamu Digital</small>
+      <small>Tiket Kunjungan Resmi • Batamu</small>
       <h1>{agency_name}</h1>
       <p>Tunjukkan QR Code atau Kode Kunjungan ini di Meja Resepsionis / Kiosk Lobi</p>
     </div>

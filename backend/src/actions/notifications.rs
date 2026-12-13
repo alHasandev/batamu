@@ -410,7 +410,7 @@ pub async fn notify_visit_cancelled(
                 ("Catatan", reason.unwrap_or("Dibatalkan oleh pemohon.")),
             ],
             None,
-            "Anda dapat membuat pengajuan baru kapan saja melalui Portal Tamu Digital.",
+            "Anda dapat membuat pengajuan baru kapan saja melalui Batamu.",
         );
 
         email_jobs.push(
@@ -467,7 +467,7 @@ pub async fn notify_walk_in_arrived(visit: &Visit, agency: &Agency) -> laravel::
                 ("Keperluan", &visit.purpose_category),
             ],
             None,
-            "Silakan buka Portal Tamu Digital untuk melihat detail kunjungan.",
+            "Silakan buka Batamu untuk melihat detail kunjungan.",
         );
 
         email_jobs.push(

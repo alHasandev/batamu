@@ -1,6 +1,6 @@
-# Portal Tamu Digital / Layanan Kunjungan Digital (Multi-OPD Pemerintahan)
+# Batamu — Buku Administrasi Tamu
 
-Aplikasi web dan native **Portal Tamu Digital** yang dirancang generik untuk lingkungan pemerintahan Indonesia dengan arsitektur **Multi-OPD terpusat** (1 Portal Induk menaungi banyak OPD secara terisolasi), mendukung **Kunjungan Terjadwal** (individu & rombongan), **Tamu Langsung (*Walk-in*)**, **Meja Resepsionis**, **Mode Kiosk Mandiri**, **Survei IKM (PermenPANRB 14/2017)**, **Manajemen Ruang Rapat & Protokol Tamu VIP**, **SSO Banjarmasin Pintar (OAuth2/OIDC PKCE)**, serta kepatuhan privasi **UU PDP (UU No. 27 Tahun 2022)**.
+Aplikasi web dan native **Batamu** yang dirancang generik untuk lingkungan pemerintahan Indonesia dengan arsitektur **Multi-OPD terpusat** (1 Portal Induk menaungi banyak OPD secara terisolasi), mendukung **Kunjungan Terjadwal** (individu & rombongan), **Tamu Langsung (*Walk-in*)**, **Meja Resepsionis**, **Mode Kiosk Mandiri**, **Survei IKM (PermenPANRB 14/2017)**, **Manajemen Ruang Rapat & Protokol Tamu VIP**, **SSO Banjarmasin Pintar (OAuth2/OIDC PKCE)**, serta kepatuhan privasi **UU PDP (UU No. 27 Tahun 2022)**.
 
 ---
 

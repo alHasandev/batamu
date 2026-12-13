@@ -97,7 +97,7 @@ mod tests {
         assert_eq!(extract_visit_code("  vst-20261210-abcd12 "), "VST-20261210-ABCD12");
         assert_eq!(extract_visit_code("ptd:VST-20261210-ABCD12"), "VST-20261210-ABCD12");
         assert_eq!(
-            extract_visit_code("https://tamu.pemda.go.id/lacak/vst-20261210-abcd12?token=secret123"),
+            extract_visit_code("https://batamu.banjarmasinkota.go.id/lacak/vst-20261210-abcd12?token=secret123"),
             "VST-20261210-ABCD12"
         );
         assert_eq!(extract_visit_code("/lacak/VST-123/qr"), "VST-123");

@@ -65,7 +65,7 @@ pub fn render_visit_email_bodies(
     };
 
     let html = format!(
-        "<!doctype html><html lang=\"id\"><body style=\"font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f8fafc;margin:0;padding:24px;\"><div style=\"max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;\"><div style=\"background:#0f172a;color:#ffffff;padding:16px 24px;\"><div style=\"font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;\">Portal Tamu Digital</div><div style=\"font-size:16px;font-weight:700;margin-top:4px;\">{}</div></div><div style=\"padding:24px;\"><h2 style=\"margin:0 0 12px 0;color:#0f172a;font-size:18px;\">{}</h2><p style=\"margin:0 0 16px 0;color:#334155;font-size:14px;line-height:1.5;\">{}</p><table style=\"width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;\">{}</table>{cta_html}<p style=\"margin:20px 0 0 0;color:#64748b;font-size:12px;line-height:1.5;\">{}</p></div></div></body></html>",
+        "<!doctype html><html lang=\"id\"><body style=\"font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f8fafc;margin:0;padding:24px;\"><div style=\"max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden;\"><div style=\"background:#0f172a;color:#ffffff;padding:16px 24px;\"><div style=\"font-size:12px;letter-spacing:0.06em;text-transform:uppercase;color:#94a3b8;\">Batamu</div><div style=\"font-size:16px;font-weight:700;margin-top:4px;\">{}</div></div><div style=\"padding:24px;\"><h2 style=\"margin:0 0 12px 0;color:#0f172a;font-size:18px;\">{}</h2><p style=\"margin:0 0 16px 0;color:#334155;font-size:14px;line-height:1.5;\">{}</p><table style=\"width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;\">{}</table>{cta_html}<p style=\"margin:20px 0 0 0;color:#64748b;font-size:12px;line-height:1.5;\">{}</p></div></div></body></html>",
         escape_html(agency_name),
         escape_html(heading),
         escape_html(intro),
@@ -74,7 +74,7 @@ pub fn render_visit_email_bodies(
     );
 
     let text =
-        format!("{agency_name} — Portal Tamu Digital\n{heading}\n\n{intro}\n\n{text_rows}{cta_text}\n{footer_note}\n");
+        format!("{agency_name} — Batamu\n{heading}\n\n{intro}\n\n{text_rows}{cta_text}\n{footer_note}\n");
 
     (html, text)
 }

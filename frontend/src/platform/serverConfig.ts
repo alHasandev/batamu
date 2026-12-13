@@ -20,7 +20,7 @@ export function normalizeApiBaseUrl(raw: string): string {
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new Error("Format URL tidak valid. Contoh: https://tamu.banjarmasinkota.go.id");
+    throw new Error("Format URL tidak valid. Contoh: https://batamu.banjarmasinkota.go.id");
   }
 
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
