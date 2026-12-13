@@ -322,11 +322,11 @@ export function publicPrintablePassUrl(
   return `${resolveApiBaseUrl()}/public/visits/${encodeURIComponent(visitCode)}/pass${qs}`;
 }
 
-export async function openVisitBadge(visitId: string): Promise<boolean> {
+export async function openVisitBadge(visitId: string | string[]): Promise<boolean> {
   const base = resolveApiBaseUrl();
   const { token } = await apiRequest<{ token: string }>(
-    `/agency/visits/${encodeURIComponent(visitId)}/badge`,
-    { method: "POST", body: {} },
+    Array.isArray(visitId) ? "/agency/visit-badges" : `/agency/visits/${encodeURIComponent(visitId)}/badge`,
+    { method: "POST", body: Array.isArray(visitId) ? { visit_ids: visitId } : {} },
   );
   return openExternalUrl(`${base}/badge-print/${encodeURIComponent(token)}`);
 }
@@ -1157,7 +1157,33 @@ export async function uploadAgencyLogo(
 }
 
 // Reports & Notifications
+export interface LogbookEntry {
+  date: string;
+  arrival: string | null;
+  departure: string | null;
+  schedule: string;
+  visit: Pick<AgencyVisitView,
+    "id" | "visit_code" | "visitor_name" | "visitor_origin" | "purpose_category" |
+    "purpose_detail" | "checked_in_at" | "checked_out_at" | "status" | "has_photo" |
+    "has_letter" | "visitor_badge_number" | "visitor_phone_masked" | "id_doc_number_masked" |
+    "planned_guest_count" | "actual_guest_count" | "visit_kind"
+  > & { department_name: string; host_name: string | null; location_name: string | null };
+}
+
+export interface LogbookPage {
+  data: LogbookEntry[];
+  page: number;
+  size: number;
+  has_next: boolean;
+  timezone: string;
+}
+
+export function getLogbook(filters: AgencyReportFilters, page: number): Promise<LogbookPage> {
+  return apiRequest<LogbookPage>(`/agency/reports/logbook${buildQuery({ ...filters, page })}`);
+}
+
 export interface AgencyReportFilters {
+  search?: string | null;
   from?: string | null;
   to?: string | null;
   department_id?: string | null;
@@ -1199,6 +1225,7 @@ export function agencyReportExportUrl(
 ): string {
   return `${resolveApiBaseUrl()}/agency/reports/export${buildQuery({
     format,
+    search: filters?.search,
     from: filters?.from,
     to: filters?.to,
     department_id: filters?.department_id,

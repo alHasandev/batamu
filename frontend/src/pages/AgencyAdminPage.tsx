@@ -65,7 +65,10 @@ import { formatDateTimeId, formatTimeRangeId } from "../platform/format";
 import { pickAgencyLogoFile } from "../platform/scanner";
 import { currentUser } from "../state/session";
 
+import { GuestBook } from "./GuestBook";
+
 type AdminTab =
+  | "logbook"
   | "stats"
   | "visits"
   | "departments"
@@ -720,6 +723,7 @@ export function AgencyAdminPage(): JSX.Element {
     if (!isAgencyAdmin()) return base;
     return [
       ...base,
+      { key: "logbook", label: "Buku Tamu", testID: "admin-tab-logbook" },
       { key: "visits", label: id.admin.tabVisits, testID: "admin-tab-visits" },
       { key: "departments", label: id.admin.tabDepartments, testID: "admin-tab-depts" },
       { key: "locations", label: id.admin.tabLocations, testID: "admin-tab-locs" },
@@ -781,6 +785,10 @@ export function AgencyAdminPage(): JSX.Element {
             message={feedback() ?? ""}
             onDismiss={() => feedback.set(null)}
           />
+        </If>
+
+        <If when={isAgencyAdmin() && activeTab() === "logbook"}>
+          <GuestBook departments={deptItems()} />
         </If>
 
         {/* TAB 1: STATISTIK & EKSPOR */}

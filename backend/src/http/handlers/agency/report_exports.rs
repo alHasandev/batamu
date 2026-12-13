@@ -11,6 +11,8 @@ use crate::services::reports::{AgencyReportFilters, ExportFormat, generate_agenc
 
 #[laravel::query]
 pub struct AgencyReportExportQuery {
+    pub page: Option<u32>,
+    pub search: Option<String>,
     pub format: Option<String>,
     pub from: Option<civil::Date>,
     pub to: Option<civil::Date>,
@@ -18,6 +20,37 @@ pub struct AgencyReportExportQuery {
     pub location_id: Option<Uuid>,
     pub visit_kind: Option<VisitKind>,
     pub status: Option<VisitStatus>,
+}
+
+pub async fn logbook(
+    Authenticated(user): Authenticated<User>,
+    Query(query): Query<AgencyReportExportQuery>,
+    request: Request,
+) -> laravel::Result<Json<serde_json::Value>> {
+    let scoped = request.extension::<ScopedAgency>().or_abort(403)?;
+    let agency = Agency::find(scoped.0).await?.or_abort(404)?;
+    user.authorize(AgencyPolicy::view_reports, &agency).await?;
+    (user.role == crate::models::UserRole::AgencyAdmin)
+        .then_some(())
+        .or_abort(403)?;
+    let page = query.page.unwrap_or(1).max(1);
+    Ok(Json(
+        crate::services::reports::logbook_page(&agency, &query.filters(), page).await?,
+    ))
+}
+
+impl AgencyReportExportQuery {
+    fn filters(self) -> AgencyReportFilters {
+        AgencyReportFilters {
+            from: self.from,
+            to: self.to,
+            department_id: self.department_id,
+            location_id: self.location_id,
+            visit_kind: self.visit_kind,
+            status: self.status,
+            search: self.search,
+        }
+    }
 }
 
 pub async fn show(
@@ -30,14 +63,10 @@ pub async fn show(
     user.authorize(AgencyPolicy::view_reports, &agency).await?;
 
     let format = ExportFormat::parse_query(query.format.as_deref())?;
-    let filters = AgencyReportFilters {
-        from: query.from,
-        to: query.to,
-        department_id: query.department_id,
-        location_id: query.location_id,
-        visit_kind: query.visit_kind,
-        status: query.status,
-    };
+    let mut filters = query.filters();
+    if user.role != crate::models::UserRole::AgencyAdmin {
+        filters.search = None;
+    }
 
     let artifact = generate_agency_report_export(&agency, &user, &filters, format).await?;
 

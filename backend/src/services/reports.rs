@@ -63,6 +63,7 @@ impl ExportFormat {
 
 #[derive(Clone, Debug, Default)]
 pub struct AgencyReportFilters {
+    pub search: Option<String>,
     pub from: Option<civil::Date>,
     pub to: Option<civil::Date>,
     pub department_id: Option<Uuid>,
@@ -434,8 +435,12 @@ struct AgencyEligibleCountRow {
     eligible_count: i64,
 }
 
-#[derive(Debug, db::FromRow)]
+#[derive(Debug, Serialize, db::FromRow)]
 struct ExportVisitRow {
+    id: Uuid,
+    purpose_detail: Option<String>,
+    has_photo: bool,
+    has_letter: bool,
     visit_code: String,
     visit_kind: VisitKind,
     party_type: PartyType,
@@ -528,6 +533,16 @@ fn apply_agency_filters(
             q.filter(col("v.location_id").eq(loc_id))
         })
         .when_some(filters.visit_kind, |q, kind| q.filter(col("v.visit_kind").eq(kind)))
+        .when_some(
+            filters.search.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+            |q, term| {
+                q.filter(db::raw!(
+                    "(strpos(lower(v.visit_code), lower({term})) > 0
+                      or strpos(lower(v.visitor_name), lower({term})) > 0
+                      or strpos(lower(v.visitor_origin), lower({term})) > 0)"
+                ))
+            },
+        )
         .when_some(filters.status, |q, status| q.filter(col("v.status").eq(status)))
 }
 
@@ -990,41 +1005,83 @@ pub async fn build_parent_report_overview(filters: &ParentReportFilters) -> lara
     })
 }
 
+fn visit_rows_query(agency: &Agency, filters: &AgencyReportFilters) -> laravel::Result<db::Builder> {
+    let timezone = resolve_timezone(&agency.operating_hours_json);
+    let (start_ts, end_ts) = validate_and_resolve_range(filters.from, filters.to, &timezone)?;
+
+    Ok(
+        apply_agency_filters(db::table("visits as v"), agency.id, filters, start_ts, end_ts)
+            .join("departments as d", col("d.id").eq(col("v.department_id")))
+            .left_join("locations as l", col("l.id").eq(col("v.location_id")))
+            .left_join("users as u", col("u.id").eq(col("v.host_user_id")))
+            .select([
+                col("v.id").alias("id"),
+                col("v.purpose_detail").alias("purpose_detail"),
+                col("v.visit_code").alias("visit_code"),
+                col("v.visit_kind").alias("visit_kind"),
+                col("v.party_type").alias("party_type"),
+                col("v.status").alias("status"),
+                col("d.name").alias("department_name"),
+                col("l.name").alias("location_name"),
+                col("u.full_name").alias("host_name"),
+                col("v.visitor_name").alias("visitor_name"),
+                col("v.visitor_origin").alias("visitor_origin"),
+                col("v.visitor_phone_masked").alias("visitor_phone_masked"),
+                col("v.id_doc_type").alias("id_doc_type"),
+                col("v.id_doc_number_masked").alias("id_doc_number_masked"),
+                col("v.planned_guest_count").alias("planned_guest_count"),
+                col("v.actual_guest_count").alias("actual_guest_count"),
+                col("v.purpose_category").alias("purpose_category"),
+                col("v.visitor_badge_number").alias("visitor_badge_number"),
+                col("v.scheduled_start_at").alias("scheduled_start_at"),
+                col("v.scheduled_end_at").alias("scheduled_end_at"),
+                col("v.checked_in_at").alias("checked_in_at"),
+                col("v.checked_out_at").alias("checked_out_at"),
+                col("v.anonymized_at").alias("anonymized_at"),
+                col("v.created_at").alias("created_at"),
+            ])
+            .add_select([
+                db::raw!("v.photo_object_key is not null").alias("has_photo"),
+                db::raw!("v.letter_object_key is not null").alias("has_letter"),
+            ]),
+    )
+}
+
+pub async fn logbook_page(
+    agency: &Agency,
+    filters: &AgencyReportFilters,
+    page: u32,
+) -> laravel::Result<serde_json::Value> {
+    const SIZE: u64 = 10;
+    let timezone = resolve_timezone(&agency.operating_hours_json);
+    let mut rows: Vec<ExportVisitRow> = visit_rows_query(agency, filters)?
+        .order_by(db::raw!("coalesce(v.scheduled_start_at, v.checked_in_at, v.created_at)").desc())
+        .order_by(col("v.id").desc())
+        .offset(u64::from(page - 1) * SIZE)
+        .limit(SIZE + 1)
+        .get()
+        .await?;
+    let has_next = rows.len() > SIZE as usize;
+    rows.truncate(SIZE as usize);
+    let data: Vec<_> = rows
+        .iter()
+        .map(|row| {
+            serde_json::json!({
+                "visit": row, "date": format_visit_date_cell(row, &timezone),
+                "arrival": row.checked_in_at.map(|ts| format_ts_datetime(ts, &timezone)),
+                "departure": row.checked_out_at.map(|ts| format_ts_datetime(ts, &timezone)),
+                "schedule": format_schedule_window_cell(row, &timezone),
+            })
+        })
+        .collect();
+    Ok(serde_json::json!({"data": data, "page": page, "size": SIZE, "has_next": has_next, "timezone": timezone}))
+}
+
 async fn load_export_visit_rows(
     agency: &Agency,
     filters: &AgencyReportFilters,
 ) -> laravel::Result<Vec<ExportVisitRow>> {
-    let timezone = resolve_timezone(&agency.operating_hours_json);
-    let (start_ts, end_ts) = validate_and_resolve_range(filters.from, filters.to, &timezone)?;
-
-    apply_agency_filters(db::table("visits as v"), agency.id, filters, start_ts, end_ts)
-        .join("departments as d", col("d.id").eq(col("v.department_id")))
-        .left_join("locations as l", col("l.id").eq(col("v.location_id")))
-        .left_join("users as u", col("u.id").eq(col("v.host_user_id")))
-        .select([
-            col("v.visit_code").alias("visit_code"),
-            col("v.visit_kind").alias("visit_kind"),
-            col("v.party_type").alias("party_type"),
-            col("v.status").alias("status"),
-            col("d.name").alias("department_name"),
-            col("l.name").alias("location_name"),
-            col("u.full_name").alias("host_name"),
-            col("v.visitor_name").alias("visitor_name"),
-            col("v.visitor_origin").alias("visitor_origin"),
-            col("v.visitor_phone_masked").alias("visitor_phone_masked"),
-            col("v.id_doc_type").alias("id_doc_type"),
-            col("v.id_doc_number_masked").alias("id_doc_number_masked"),
-            col("v.planned_guest_count").alias("planned_guest_count"),
-            col("v.actual_guest_count").alias("actual_guest_count"),
-            col("v.purpose_category").alias("purpose_category"),
-            col("v.visitor_badge_number").alias("visitor_badge_number"),
-            col("v.scheduled_start_at").alias("scheduled_start_at"),
-            col("v.scheduled_end_at").alias("scheduled_end_at"),
-            col("v.checked_in_at").alias("checked_in_at"),
-            col("v.checked_out_at").alias("checked_out_at"),
-            col("v.anonymized_at").alias("anonymized_at"),
-            col("v.created_at").alias("created_at"),
-        ])
+    visit_rows_query(agency, filters)?
         .order_by(db::raw!("coalesce(v.scheduled_start_at, v.checked_in_at, v.created_at)").asc())
         .order_by(col("v.id").asc())
         .limit(MAX_EXPORT_ROWS)

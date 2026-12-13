@@ -709,6 +709,16 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
         },
       },
       [`GET ${BASE}/agency/visits*`]: { body: { data: [makeVisit()] } },
+      [`GET ${BASE}/agency/reports/logbook*`]: {
+        body: {
+          page: 1, size: 10, has_next: false, timezone: "Asia/Makassar",
+          data: [{
+            date: "2026-12-01", arrival: "2026-12-01 08:15", departure: "2026-12-01 09:30",
+            visit: { ...makeVisit(), id: "demo", department_name: "Aptika", has_letter: true,
+              checked_in_at: "2026-12-01T00:15:00Z", checked_out_at: "2026-12-01T01:30:00Z" },
+          }],
+        },
+      },
       [`POST ${BASE}/agency/visits/vvvvvvvv-1111-4111-8111-111111111111/unmask-pii`]: (req) => {
         expect(req.body).toContain("Verifikasi petugas pos");
         return {
@@ -789,6 +799,20 @@ test("panel admin OPD & portal induk: laporan + ekspor, unmask PII, master data,
     `${BASE}/agency/reports/export?format=csv`,
     `${BASE}/agency/reports/export?format=pdf`,
   ]);
+
+  await app.press("id:admin-tab-logbook");
+  await app.waitFor("text:1 j 15 m");
+  await app.press("id:book-detail-demo");
+  await app.waitFor("text:Lihat surat tugas");
+  await app.press("id:book-close");
+  await app.type("id:book-period", "2026-12");
+  await app.type("id:book-search", "BJM");
+  await app.press("id:book-apply");
+  await app.waitFor("id:book-csv");
+  await app.press("id:book-csv");
+  expect(app.openedUrls()[2]).toEqual(
+    `${BASE}/agency/reports/export?format=csv&search=BJM&from=2026-12-01&to=2026-12-31`,
+  );
 
   // Unmask PII with reason
   await app.press("id:admin-tab-visits");

@@ -71,6 +71,7 @@ pub fn routes(route: &mut Router) {
             route.patch("/visits/{visit}/protocol", agency::visit_protocols::update);
             route.post("/visits/{visit}/check-in", agency::visit_check_ins::store);
             route.post("/visits/{visit}/badge", agency::visit_badges::store);
+            route.post("/visit-badges", agency::visit_badges::batch);
             route.post("/visits/{visit}/check-out", agency::visit_check_outs::store);
             route.post("/visits/{visit}/unmask-pii", agency::visit_pii_unmasks::store);
             route.post("/visits/{visit}/attachments/{kind}", agency::visit_attachments::store);
@@ -103,6 +104,7 @@ pub fn routes(route: &mut Router) {
             route.post("/settings/logo", agency::settings::upload_logo);
             route.get("/reports/summary", agency::reports::summary);
             route.get("/reports/ikm", agency::reports::ikm);
+            route.get("/reports/logbook", agency::report_exports::logbook);
             route.get("/reports/export", agency::report_exports::show);
         });
 

@@ -1,66 +1,35 @@
 <!doctype html>
 <html lang="id"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Kartu Tamu</title>
-<style id="paper">@page {{ size:85.6mm 54mm; margin:0 }}</style>
-<style>
-body {{ margin:0; font:14px Arial,sans-serif; color:#102e50; background:#eef3f8 }}
-main {{ width:85.6mm; height:54mm; box-sizing:border-box; padding:2.5mm 3mm; margin:8vh auto 5mm; background:white; display:grid; grid-template-rows:10mm 30mm 9mm; box-shadow:0 3px 20px #102e5020 }}
-header,section,footer {{ display:flex; align-items:center; gap:2mm; min-width:0 }}
-header {{ border-bottom:0.5mm solid #08786e; font:bold 9pt Arial }}
-.logo {{ width:8mm; height:8mm; object-fit:contain }}
-.photo {{ width:15mm; height:21mm; object-fit:cover; border-radius:1mm }}
-article {{ flex:1; min-width:0; font:8pt/1.2 Arial }}
-strong {{ color:#08786e; font-size:8pt; letter-spacing:.25mm }}
-b,span {{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }}
-b {{ font-size:10pt; margin:.6mm 0 }}
-article span:first-of-type {{ -webkit-line-clamp:1; margin-bottom:.6mm }}
-aside {{ width:22mm; text-align:center; font:bold 7pt monospace; overflow-wrap:anywhere }}
-svg {{ display:block; width:22mm; height:22mm }}
-footer {{ border-top:.25mm solid #b8cbd9; justify-content:space-between; font:7pt Arial }}
-footer span {{ max-width:28mm; font-weight:bold }}
-main.portrait {{ width:54mm; height:85.6mm; grid-template-rows:12mm 58.6mm 10mm }}
-.portrait header {{ font-size:8pt }}
-.portrait section {{ display:grid; grid-template-columns:auto 1fr; grid-template-rows:29mm 27mm; column-gap:1.5mm }}
-.portrait article {{ grid-column:2; font-size:7.5pt }}
-.portrait article:first-child, .portrait .photo[hidden] + article {{ grid-column:1/-1; text-align:center }}
-.portrait b {{ font-size:9pt }}
-.portrait .photo {{ width:13mm; height:18mm }}
-.portrait aside {{ grid-column:1/-1; justify-self:center; width:100%; color:#102e50 }}
-.portrait svg {{ margin:auto }}
-.portrait footer {{ font-size:6.5pt }}
-.portrait footer span {{ max-width:14mm }}
-select {{ font:inherit; padding:5px; margin:4px; color:inherit }}
-nav {{ padding:0 12px; text-align:center; line-height:2 }}
-button {{ background:#102e50; color:white; padding:10px 16px; border:0; border-radius:6px; cursor:pointer }}
-nav label {{ display:block }}
-body:has(#show-destination:checked) .city,
-body:has(#show-destination:not(:checked)) .destination,
-body:has(#no-expiry:checked) .expiry {{ display:none }}
-@media screen and (max-width:324px) {{ main {{ zoom:0.92 }} }}
-@media print {{ nav {{ display:none }} main {{ margin:0; box-shadow:none }} }}
-</style>
-<main>
-<header>{logo}<span class="destination">{agency}</span><span class="city">Pemerintah Kota Banjarmasin</span></header>
-<section>{photo}<article><strong>TAMU / VISITOR</strong><b>{name}</b><span>{origin}</span><span class="destination">Tujuan · {department}</span></article>
-<aside>{qr}{code}</aside></section>
-<footer><div>Masuk {date}<div class="expiry">Berlaku hingga check-out</div></div><span>{badge}</span></footer>
-</main>
+<title>Cetak Kartu Tamu</title>
+<style id="paper"></style>
+<style>{styles}</style>
+<body class="{mode}">
 <nav>
-<label>Orientasi <select id="orientation" onchange="setOrientation(this.value)">
+<div>
+<label>Ukuran kartu <select id="size">
+<option value="iso">Standar ISO ID-1 · 85,60 × 53,98 mm</option>
+<option value="legacy">Ukuran lama · 85,6 × 54 mm</option>
+<option value="custom">Kustom sesuai holder</option>
+</select></label>
+<label id="direction">Orientasi kartu <select id="orientation">
 <option value="landscape">Lanskap</option><option value="portrait">Potret</option>
 </select></label>
+<div id="custom" hidden>
+Ukur ruang bagian dalam holder.
+<label>Lebar (mm) <input id="width" type="number" min="40" max="287" step="0.01" value="90" required></label>
+<label>Tinggi (mm) <input id="height" type="number" min="40" max="287" step="0.01" value="60" required></label>
+</div>
+</div>
+<div>
 <label><input type="checkbox" id="show-destination" checked> Tampilkan tujuan</label>
 <label><input type="checkbox" id="no-expiry"> Tanpa masa berlaku</label>
-{toggle} <button onclick="window.print()">Cetak / Simpan PDF</button><br><span id="dimensions" style="display:inline">85,6 × 54 mm</span> · Gunakan skala 100% tanpa margin.</nav>
-<script>
-function setOrientation(value) {{
-  const portrait = value === "portrait";
-  document.querySelector("main").classList.toggle("portrait", portrait);
-  const size = portrait ? "54mm 85.6mm" : "85.6mm 54mm";
-  document.getElementById("paper").textContent = "@page {{ size:" + size + "; margin:0 }}";
-  document.getElementById("dimensions").textContent = portrait ? "54 × 85,6 mm" : "85,6 × 54 mm";
-}}
-setOrientation(document.getElementById("orientation").value);
-</script>
-</html>
+{toggle}
+</div>
+<output id="summary" aria-live="polite"></output>
+<button id="print" disabled>Cetak / Simpan PDF</button>
+<div>Gunakan skala 100% tanpa margin.<span class="cut"> Potong mengikuti garis putus-putus.</span></div>
+</nav>
+<div id="preview" hidden>{cards}</div>
+<script>{layout}</script>
+</body></html>

@@ -371,6 +371,23 @@ async fn agency_exports_generate_valid_csv_xlsx_and_pdf_with_kop_logo_and_audit_
         .await
         .assert_invalid(&["format"]);
 
+    let book = "/api/v1/agency/reports/logbook";
+    app.get(book).acting_as(&exec).await.assert_forbidden();
+    app.get(format!("{book}?search=budi&status=checked_out"))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_json_path("data.0.visit.visit_code", "BJM-2026120603")
+        .assert_json_path("has_next", false)
+        .assert_json_missing_path("data.0.visit.visitor_email");
+    for filter in ["page=2", "search=Absent", "status=submitted", "to=2000-01-01"] {
+        app.get(format!("{book}?{filter}"))
+            .acting_as(&admin)
+            .await
+            .assert_ok()
+            .assert_json_count_at("data", 0);
+    }
+
     // 1. CSV download via HTTP for AgencyAdmin (includes Buku Tamu with masked PII & formula neutralization)
     let today_stamp = laravel::now()
         .in_tz("Asia/Jakarta")
@@ -378,7 +395,7 @@ async fn agency_exports_generate_valid_csv_xlsx_and_pdf_with_kop_logo_and_audit_
         .format("%Y%m%d");
     let csv_filename = format!("laporan-kunjungan-diskominfo-export-{today_stamp}.csv");
     let csv_res = app
-        .get("/api/v1/agency/reports/export?format=csv")
+        .get("/api/v1/agency/reports/export?format=csv&search=budi")
         .acting_as(&admin)
         .await;
     csv_res

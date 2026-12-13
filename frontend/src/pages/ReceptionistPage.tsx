@@ -70,7 +70,10 @@ export function ReceptionistPage(): JSX.Element {
   const lastCheckIn = signal<string | null>(null);
   const printing = signal(false);
 
-  async function printBadge(visitId: string): Promise<void> {
+  const selectedBadges = signal<string[]>([]);
+  const printableIds = () => visits().filter((v) => v.status === "checked_in").map((v) => v.id);
+
+  async function printBadge(visitId: string | string[]): Promise<void> {
     if (printing()) return;
     printing.set(true);
     error.set(null);
@@ -153,6 +156,7 @@ export function ReceptionistPage(): JSX.Element {
   }
 
   async function loadVisitsList(): Promise<void> {
+    selectedBadges.set([]);
     loading.set(true);
     loadError.set(null);
     try {
@@ -532,6 +536,27 @@ export function ReceptionistPage(): JSX.Element {
             />
           </If>
 
+          <If when={!loading() && !loadError() && printableIds().length > 0}>
+            <View class="rounded-xl border border-teal-200 bg-teal-50 p-4 gap-2">
+              <View class="flex-row flex-wrap items-center justify-between gap-3">
+                <AppCheckbox
+                  label={printableIds().length > 50 ? "Pilih 50 pertama" : "Pilih semua yang sudah check-in"}
+                  checked={printableIds().slice(0, 50).every((key) => selectedBadges().includes(key))}
+                  onChange={(checked) => selectedBadges.set(checked ? printableIds().slice(0, 50) : [])}
+                />
+                <AppButton
+                  testID="recep-print-batch"
+                  label={`Cetak Massal (${selectedBadges().length})`}
+                  disabled={printing() || !selectedBadges().length}
+                  onPress={() => void printBadge(selectedBadges())}
+                />
+              </View>
+              <Text class="text-xs text-slate-600">
+                A4 · Jumlah kartu per halaman menyesuaikan ukuran · Garis potong · Maksimal 50 kartu. Satu kartu per kunjungan.
+              </Text>
+            </View>
+          </If>
+
           <View class="gap-3">
             <Each of={!loading() && !loadError() ? visits() : []}>
               {(visit) => (
@@ -608,6 +633,18 @@ export function ReceptionistPage(): JSX.Element {
                         />
                       </If>
                       <If when={visit().status === "checked_in"}>
+                        <AppCheckbox
+                          label="Pilih untuk cetak"
+                          checked={selectedBadges().includes(visit().id)}
+                          onChange={(checked) => {
+                            const ids = selectedBadges();
+                            if (checked && ids.length >= 50) {
+                              error.set("Maksimal 50 kartu per cetakan.");
+                              return;
+                            }
+                            selectedBadges.set(checked ? [...ids, visit().id] : ids.filter((key) => key !== visit().id));
+                          }}
+                        />
                         <AppButton
                           testID={`recep-print-${visit().visit_code}`}
                           label={id.receptionist.printBadge}

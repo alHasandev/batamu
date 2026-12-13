@@ -156,10 +156,31 @@ async fn full_scheduled_group_lifecycle_delegation_reschedule_and_lobby_checkin_
     card.assert_ok();
     assert!(card.text().contains("KTM-042"));
     assert!(card.text().contains("value=\"portrait\""));
-    assert!(card.text().contains("54mm 85.6mm"));
-    assert!(card.text().contains("85.6mm 54mm"));
+    assert!(card.text().contains("85,60 × 53,98 mm"));
+    assert!(card.text().contains("value=\"custom\""));
     assert!(card.text().contains("<svg"));
     assert!(!card.text().contains("Sertakan foto"));
+    app.get(&link).await.assert_not_found();
+
+    let batch = "/api/v1/agency/visit-badges";
+    let selection = json!({"visit_ids": [visit_id]});
+    app.post(batch)
+        .acting_as(&host_2)
+        .json(selection.clone())
+        .await
+        .assert_forbidden();
+    app.post(batch)
+        .acting_as(&receptionist)
+        .json(json!({"visit_ids": [visit_id, visit_id]}))
+        .await
+        .assert_status(422);
+    let ticket: serde_json::Value = app.post(batch).acting_as(&receptionist).json(selection).await.json();
+    let link = format!("/api/v1/badge-print/{}", ticket["token"].as_str().unwrap());
+    let sheet = app.get(&link).await;
+    sheet.assert_ok();
+    assert!(sheet.text().contains("KTM-042"));
+    assert!(sheet.text().contains("class=\"batch\""));
+    assert!(sheet.text().contains("dashed"));
     app.get(&link).await.assert_not_found();
 
     // Receptionist completes check-out.

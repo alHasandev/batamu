@@ -27,6 +27,7 @@ impl From<AgencyReportQuery> for AgencyReportFilters {
             location_id: query.location_id,
             visit_kind: query.visit_kind,
             status: query.status,
+            search: None,
         }
     }
 }
