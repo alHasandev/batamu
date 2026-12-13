@@ -1,6 +1,7 @@
-import { effect, Image, signal, Text, untracked, View, type JSX } from "nsh";
+import { cleanup, effect, Image, signal, Text, untracked, View, windowSize, type JSX } from "nsh";
 
 import {
+  agencyLogoUrl,
   ApiError,
   cancelPublicVisit,
   confirmPublicVisitReschedule,
@@ -39,6 +40,11 @@ export function TrackingTicketPage(props: {
   const actionBusy = signal(false);
   const feedback = signal<string | null>(null);
 
+  const landscape = () => windowSize().width > windowSize().height;
+  const activeCard = () => detail()?.data.status === "checked_in";
+  const showLookup = signal(false);
+  const verifiedToken = signal("");
+
   const cancelModalOpen = signal(false);
   const cancelReason = signal("");
 
@@ -71,6 +77,8 @@ export function TrackingTicketPage(props: {
     feedback.set(null);
     try {
       const res = await getPublicVisitDetail(cleanCode, cleanToken);
+      verifiedToken.set(cleanToken);
+      showLookup.set(false);
       detail.set(res);
       codeInput.set(cleanCode);
       tokenInput.set(cleanToken);
@@ -97,6 +105,27 @@ export function TrackingTicketPage(props: {
       }
     });
   });
+
+  // Refresh the displayed visit without overwriting edits in the lookup form.
+  let refreshing = false;
+  const refreshTimer = setInterval(async () => {
+    const current = detail();
+    if (!current || loading() || refreshing || actionBusy() ||
+        (current.data.status !== "approved" && !activeCard())) return;
+    refreshing = true;
+    try {
+      const latest = await getPublicVisitDetail(current.data.visit_code, verifiedToken());
+      if (current === detail() && !loading()) detail.set(latest);
+    } catch {
+      if (current === detail() && !loading() && activeCard()) {
+        detail.set(null);
+        error.set("Status kartu belum dapat diverifikasi. Silakan lacak kembali.");
+      }
+    } finally {
+      refreshing = false;
+    }
+  }, 30000);
+  cleanup(() => clearInterval(refreshTimer));
 
   function handleLookup(): void {
     if (loading()) return;
@@ -210,46 +239,85 @@ export function TrackingTicketPage(props: {
         />
       </View>
 
-      {/* Lookup Form */}
-      <Card>
-        <SectionHeader
-          title={id.tracking.pageTitle}
-          subtitle={id.tracking.lookupHeading}
-        />
-        <View class="flex-row flex-wrap items-end gap-3">
-          <AppInput
-            testID="track-code-input"
-            label="Kode Kunjungan / Tautan"
-            value={codeInput()}
-            placeholder="BJM-2026120001"
-            onChange={(val) => {
-              const parsed = parseQrVisitInput(val);
-              codeInput.set(parsed.visitCode || val);
-              if (parsed.trackingToken) {
-                tokenInput.set(parsed.trackingToken);
-              }
-            }}
-            onSubmit={handleLookup}
-            class="flex-1 min-w-[220px]"
-          />
-          <AppInput
-            testID="track-token-input"
-            label="Token Pelacakan"
-            value={tokenInput()}
-            placeholder="Token rahasia"
-            onChange={(val) => tokenInput.set(val)}
-            onSubmit={handleLookup}
-            class="flex-1 min-w-[220px]"
-          />
-          <AppButton
-            testID="track-lookup-btn"
-            label={id.publicPortal.trackSubmit}
-            busy={loading()}
-            onPress={handleLookup}
-          />
+      <If when={!loading() && activeCard()}>
+        <View
+          testID={landscape() ? "digital-card-landscape" : "digital-card-portrait"}
+          class={landscape()
+            ? "flex-row items-center gap-4 bg-white border border-teal-700 rounded-xl p-4"
+            : "items-center gap-3 bg-white border border-teal-700 rounded-xl p-4"}
+        >
+          <View class={landscape() ? "flex-1 min-w-0 gap-2" : "items-center gap-2"}>
+            <If when={Boolean(detail()?.agency.logo_object_key)}>
+              <Image src={agencyLogoUrl(detail()?.agency.slug ?? "")}
+                accessibilityLabel="Logo OPD" class={landscape() ? "w-8 h-8" : "w-12 h-12"} />
+            </If>
+            <Text class="font-bold text-sky-900">{detail()?.agency.name}</Text>
+            <Text class="text-xs font-bold uppercase text-teal-800">Kartu Tamu Digital</Text>
+            <Text class="text-2xl font-bold text-slate-900">{detail()?.data.visitor_name}</Text>
+            <If when={Boolean(detail()?.data.visitor_origin)}>
+              <Text class="text-sm text-slate-600">{detail()?.data.visitor_origin}</Text>
+            </If>
+            <Text class="text-sm font-semibold">Tujuan · {detail()?.department?.name ?? "—"}</Text>
+            <If when={Boolean(detail()?.data.visitor_badge_number)}>
+              <Text class="font-semibold">Nomor kartu · {detail()?.data.visitor_badge_number}</Text>
+            </If>
+            <Text class="text-xs text-slate-600">Masuk · {formatDateTimeId(detail()?.data.checked_in_at)}</Text>
+          </View>
+          <View class="items-center gap-2">
+            <Image
+              src={publicQrImageUrl(detail()?.data.visit_code ?? "", verifiedToken(), "png")}
+              accessibilityLabel="Kode QR Kartu Tamu Digital"
+              class={landscape() && windowSize().height < 440 ? "w-36 h-36 bg-white" : "w-48 h-48 bg-white"}
+            />
+            <Text class="font-mono font-bold">{detail()?.data.visit_code}</Text>
+            <Badge label="Berlaku hingga check-out" tone="success" class="self-center" />
+          </View>
         </View>
-      </Card>
+        <AppButton label={showLookup() ? "Tutup pencarian" : "Lacak kunjungan lain"}
+          variant="secondary" onPress={() => showLookup.set(!showLookup())} />
+      </If>
 
+      <If when={!activeCard() || showLookup()}>
+        <Card>
+          <SectionHeader
+            title={id.tracking.pageTitle}
+            subtitle={id.tracking.lookupHeading}
+          />
+          <View class="flex-row flex-wrap items-end gap-3">
+            <AppInput
+              testID="track-code-input"
+              label="Kode Kunjungan / Tautan"
+              value={codeInput()}
+              placeholder="BJM-2026120001"
+              onChange={(val) => {
+                const parsed = parseQrVisitInput(val);
+                codeInput.set(parsed.visitCode || val);
+                if (parsed.trackingToken) {
+                  tokenInput.set(parsed.trackingToken);
+                }
+              }}
+              onSubmit={handleLookup}
+              class="flex-1 min-w-[220px]"
+            />
+            <AppInput
+              testID="track-token-input"
+              label="Token Pelacakan"
+              value={tokenInput()}
+              placeholder="Token rahasia"
+              onChange={(val) => tokenInput.set(val)}
+              onSubmit={handleLookup}
+              class="flex-1 min-w-[220px]"
+            />
+            <AppButton
+              testID="track-lookup-btn"
+              label={id.publicPortal.trackSubmit}
+              busy={loading()}
+              onPress={handleLookup}
+            />
+          </View>
+        </Card>
+
+      </If>
       <If when={Boolean(error())}>
         <AlertBanner tone="danger" message={error() ?? ""} />
       </If>
@@ -377,62 +445,63 @@ export function TrackingTicketPage(props: {
               </If>
             </View>
 
-            {/* QR Pass Card */}
-            <View class="w-full sm:w-[290px] rounded-xl border border-slate-300 bg-slate-50 p-4 items-center gap-3">
-              <Text class="text-sm font-bold text-slate-900">
-                {id.tracking.qrHeading}
-              </Text>
-              <If
-                when={Boolean(detail()?.has_qr_pass)}
-                else={
-                  <Text class="text-xs text-slate-600 text-center py-4">
-                    {id.tracking.qrUnavailableHint}
-                  </Text>
-                }
-              >
-                <Image
-                  src={publicQrImageUrl(
-                    detail()?.data.visit_code ?? "",
-                    tokenInput(),
-                    "svg",
-                  )}
-                  accessibilityLabel="Kode QR Tiket Kunjungan"
-                  class="w-44 h-44 bg-white p-2 rounded-lg border border-slate-200"
-                />
-                <Text class="text-xs font-mono font-bold text-slate-800">
-                  {detail()?.data.visit_code}
+            <If when={!activeCard()}>
+              <View class="w-full sm:w-[290px] rounded-xl border border-slate-300 bg-slate-50 p-4 items-center gap-3">
+                <Text class="text-sm font-bold text-slate-900">
+                  {id.tracking.qrHeading}
                 </Text>
-                <AppButton
-                  testID="track-open-pass-btn"
-                  label={id.tracking.openPrintablePass}
-                  class="w-full"
-                  onPress={() =>
-                    void openExternalUrl(
-                      publicPrintablePassUrl(
-                        detail()?.data.visit_code ?? "",
-                        tokenInput(),
-                      ),
-                    )
+                <If
+                  when={Boolean(detail()?.has_qr_pass)}
+                  else={
+                    <Text class="text-xs text-slate-600 text-center py-4">
+                      {id.tracking.qrUnavailableHint}
+                    </Text>
                   }
-                />
-                <AppButton
-                  testID="track-download-png-btn"
-                  label={id.tracking.downloadQrPng}
-                  variant="secondary"
-                  size="sm"
-                  class="w-full"
-                  onPress={() =>
-                    void openExternalUrl(
-                      publicQrImageUrl(
-                        detail()?.data.visit_code ?? "",
-                        tokenInput(),
-                        "png",
-                      ),
-                    )
-                  }
-                />
-              </If>
-            </View>
+                >
+                  <Image
+                    src={publicQrImageUrl(
+                      detail()?.data.visit_code ?? "",
+                      tokenInput(),
+                      "svg",
+                    )}
+                    accessibilityLabel="Kode QR Tiket Kunjungan"
+                    class="w-44 h-44 bg-white p-2 rounded-lg border border-slate-200"
+                  />
+                  <Text class="text-xs font-mono font-bold text-slate-800">
+                    {detail()?.data.visit_code}
+                  </Text>
+                  <AppButton
+                    testID="track-open-pass-btn"
+                    label={id.tracking.openPrintablePass}
+                    class="w-full"
+                    onPress={() =>
+                      void openExternalUrl(
+                        publicPrintablePassUrl(
+                          detail()?.data.visit_code ?? "",
+                          tokenInput(),
+                        ),
+                      )
+                    }
+                  />
+                  <AppButton
+                    testID="track-download-png-btn"
+                    label={id.tracking.downloadQrPng}
+                    variant="secondary"
+                    size="sm"
+                    class="w-full"
+                    onPress={() =>
+                      void openExternalUrl(
+                        publicQrImageUrl(
+                          detail()?.data.visit_code ?? "",
+                          tokenInput(),
+                          "png",
+                        ),
+                      )
+                    }
+                  />
+                </If>
+              </View>
+            </If>
           </View>
 
           {/* Rombongan Members */}

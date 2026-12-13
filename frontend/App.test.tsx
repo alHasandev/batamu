@@ -463,6 +463,8 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
   await app.press("id:recep-confirm-checkin-btn");
 
   await app.waitFor("id:recep-checkout-BJM-2026120101");
+  await app.waitFor("id:recep-print-latest");
+  await app.waitFor("id:recep-print-BJM-2026120101");
   await app.press("id:recep-checkout-BJM-2026120101");
   await app.waitFor("text:Check-out BJM-2026120101 (Rina Kartika) selesai.");
 
@@ -473,6 +475,7 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
   await app.type("id:recep-walkin-badge", "KT-099");
   await app.press("id:recep-walkin-submit");
   await app.waitFor("text:Tamu Langsung BJM-2026120102 (Tamu Walkin Lobi) tercatat check-in.");
+  await app.waitFor("id:recep-print-latest");
 });
 
 test("panel TU / Tuan Rumah: notifikasi in-app, pratinjau surat, reschedule, dan tolak beralasan wajib", async () => {
@@ -1661,4 +1664,41 @@ test("Android: perbarui CSRF sekali saat sesi kedaluwarsa, jangan ulangi penolak
   await app.waitFor("text:Akses ditolak.");
   expect(tokens).toBe(2);
   expect(attempts).toBe(2);
+});
+
+test("tamu menampilkan kartu digital setelah check-in tanpa membuka browser", async () => {
+  const app = await open("./App.tsx", {
+    platform: "web",
+    width: 390,
+    height: 844,
+    network: {
+      [`GET ${BASE}/auth/csrf`]: { body: { csrf_token: "csrf-card" } },
+      [`GET ${BASE}/auth/me`]: { status: 401, body: { message: "Guest" } },
+      [`GET ${BASE}/public/agencies`]: { body: { data: [AGENCY_DISKOMINFO] } },
+      [`GET ${BASE}/public/visits/BJM-2026120101*`]: {
+        body: {
+          data: makeVisit({ status: "checked_in", visitor_badge_number: "KT-042", checked_in_at: "2026-12-14T01:15:00Z" }),
+          agency: AGENCY_DISKOMINFO,
+          department: DEPT_SPBE,
+          members: [],
+          events: [],
+          has_qr_pass: true,
+        },
+      },
+    },
+  });
+  await app.press("id:nav-track");
+  await app.type("id:track-code-input", "BJM-2026120101");
+  await app.type("id:track-token-input", "tok-card");
+  await app.press("id:track-lookup-btn");
+  await app.waitFor("text:KARTU TAMU DIGITAL");
+  await app.waitFor("text:Nomor kartu · KT-042");
+  await app.waitFor("text:Berlaku hingga check-out");
+  await app.waitFor("id:digital-card-portrait");
+  await app.setViewport(844, 390);
+  await app.waitFor("id:digital-card-landscape");
+  await app.waitFor("text:BJM-2026120101");
+  await app.setViewport(390, 844);
+  await app.waitFor("id:digital-card-portrait");
+  expect(app.openedUrls()).toEqual([]);
 });

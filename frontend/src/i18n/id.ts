@@ -233,6 +233,7 @@ export const id = {
     scanVerifyButton: "Verifikasi & Buka",
     quickWalkInButton: "Catat tamu langsung",
     checkInAction: "Check-in Tamu",
+    printBadge: "Cetak Kartu Tamu",
     checkOutAction: "Check-out 1 Klik",
     checkInDialogTitle: "Konfirmasi Check-in Tamu di Lobi",
     actualGuestCountLabel: "Jumlah Hadir Aktual",

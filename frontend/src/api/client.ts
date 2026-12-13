@@ -322,6 +322,15 @@ export function publicPrintablePassUrl(
   return `${resolveApiBaseUrl()}/public/visits/${encodeURIComponent(visitCode)}/pass${qs}`;
 }
 
+export async function openVisitBadge(visitId: string): Promise<boolean> {
+  const base = resolveApiBaseUrl();
+  const { token } = await apiRequest<{ token: string }>(
+    `/agency/visits/${encodeURIComponent(visitId)}/badge`,
+    { method: "POST", body: {} },
+  );
+  return openExternalUrl(`${base}/badge-print/${encodeURIComponent(token)}`);
+}
+
 export function agencyAttachmentUrl(
   visitId: string,
   kind: "photo" | "letter",

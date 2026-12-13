@@ -14,6 +14,7 @@ import {
   listAgencyMeetingRooms,
   listAgencyVisits,
   openExternalUrl,
+  openVisitBadge,
 } from "../api/client";
 import type {
   AgencyHostOption,
@@ -65,6 +66,26 @@ export function ReceptionistPage(): JSX.Element {
   const error = signal<string | null>(null);
   const loadError = signal<string | null>(null);
   const feedback = signal<string | null>(null);
+
+  const lastCheckIn = signal<string | null>(null);
+  const printing = signal(false);
+
+  async function printBadge(visitId: string): Promise<void> {
+    if (printing()) return;
+    printing.set(true);
+    error.set(null);
+    try {
+      if (!(await openVisitBadge(visitId))) {
+        error.set("Browser tidak dapat membuka kartu tamu.");
+      }
+    } catch (err) {
+      error.set(err instanceof ApiError && err.status === 409
+        ? "Kartu hanya bisa dicetak selama tamu masih check-in."
+        : "Gagal membuka kartu tamu. Silakan coba lagi.");
+    } finally {
+      printing.set(false);
+    }
+  }
 
   // Filters & HID scanner box
   const scannerText = signal("");
@@ -196,6 +217,7 @@ export function ReceptionistPage(): JSX.Element {
     const parsed = parseQrVisitInput(raw);
     error.set(null);
     feedback.set(null);
+    lastCheckIn.set(null);
     if (!parsed.visitCode) {
       error.set("Kode Kunjungan atau payload QR tidak dikenali.");
       return;
@@ -238,6 +260,7 @@ export function ReceptionistPage(): JSX.Element {
         note: checkInNote().trim() || null,
       });
       checkInOpen.set(false);
+      lastCheckIn.set(updated.data.id);
       feedback.set(
         `Check-in ${updated.data.visit_code} (${updated.data.visitor_name}) berhasil dicatat.`,
       );
@@ -255,6 +278,7 @@ export function ReceptionistPage(): JSX.Element {
   async function handleOneClickCheckOut(visit: AgencyVisitView): Promise<void> {
     error.set(null);
     feedback.set(null);
+    lastCheckIn.set(null);
     try {
       await checkOutAgencyVisit(visit.id, "Check-out meja resepsionis");
       feedback.set(`Check-out ${visit.visit_code} (${visit.visitor_name}) selesai.`);
@@ -308,6 +332,7 @@ export function ReceptionistPage(): JSX.Element {
       walkInBadge.set("");
       walkInDetail.set("");
       walkInPhoto.set(null);
+      lastCheckIn.set(res.data.id);
       feedback.set(
         `Tamu Langsung ${res.data.visit_code} (${res.data.visitor_name}) tercatat check-in.`,
       );
@@ -403,6 +428,14 @@ export function ReceptionistPage(): JSX.Element {
         </If>
         <If when={Boolean(feedback())}>
           <AlertBanner tone="success" message={feedback() ?? ""} />
+          <If when={Boolean(lastCheckIn())}>
+            <AppButton
+              testID="recep-print-latest"
+              label={id.receptionist.printBadge}
+              disabled={printing()}
+              onPress={() => void printBadge(lastCheckIn()!)}
+            />
+          </If>
         </If>
 
         {/* Daily Filters & Status Tabs */}
@@ -575,6 +608,14 @@ export function ReceptionistPage(): JSX.Element {
                         />
                       </If>
                       <If when={visit().status === "checked_in"}>
+                        <AppButton
+                          testID={`recep-print-${visit().visit_code}`}
+                          label={id.receptionist.printBadge}
+                          variant="secondary"
+                          size="sm"
+                          disabled={printing()}
+                          onPress={() => void printBadge(visit().id)}
+                        />
                         <AppButton
                           testID={`recep-checkout-${visit().visit_code}`}
                           label={id.receptionist.checkOutAction}

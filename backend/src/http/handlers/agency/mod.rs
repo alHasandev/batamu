@@ -8,6 +8,7 @@ pub mod settings;
 pub mod users;
 pub mod visit_approvals;
 pub mod visit_attachments;
+pub mod visit_badges;
 pub mod visit_check_ins;
 pub mod visit_check_outs;
 pub mod visit_delegations;

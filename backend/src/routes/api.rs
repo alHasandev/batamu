@@ -8,6 +8,7 @@ use crate::http::middleware::kiosk_scope::kiosk_scope;
 
 pub fn routes(route: &mut Router) {
     route.get("/health", health::show);
+    route.get("/badge-print/{token}", agency::visit_badges::show);
     route.get("/version", async || Json(json!({ "laravel": laravel::VERSION })));
 
     route.prefix("/public").group(|route| {
@@ -69,6 +70,7 @@ pub fn routes(route: &mut Router) {
             route.post("/visits/{visit}/delegate", agency::visit_delegations::store);
             route.patch("/visits/{visit}/protocol", agency::visit_protocols::update);
             route.post("/visits/{visit}/check-in", agency::visit_check_ins::store);
+            route.post("/visits/{visit}/badge", agency::visit_badges::store);
             route.post("/visits/{visit}/check-out", agency::visit_check_outs::store);
             route.post("/visits/{visit}/unmask-pii", agency::visit_pii_unmasks::store);
             route.post("/visits/{visit}/attachments/{kind}", agency::visit_attachments::store);

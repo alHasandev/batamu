@@ -58,7 +58,7 @@ pub async fn show(Params(code): Params<String>, Query(query): Query<QrPassQuery>
     }
 }
 
-fn escape_html(raw: &str) -> String {
+pub(crate) fn escape_html(raw: &str) -> String {
     let mut out = String::with_capacity(raw.len());
     for ch in raw.chars() {
         match ch {

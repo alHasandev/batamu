@@ -128,6 +128,9 @@ async fn full_scheduled_group_lifecycle_delegation_reschedule_and_lobby_checkin_
         .await
         .assert_invalid(&["visitor_badge_number"]);
 
+    let badge = format!("/api/v1/agency/visits/{visit_id}/badge");
+    app.post(&badge).acting_as(&receptionist).await.assert_status(409);
+
     // Receptionist completes check-in with actual count, badge number, and member check-in.
     app.post(format!("/api/v1/agency/visits/{visit_id}/check-in"))
         .acting_as(&receptionist)
@@ -146,6 +149,19 @@ async fn full_scheduled_group_lifecycle_delegation_reschedule_and_lobby_checkin_
         .assert_json_path("members.0.checked_in", true)
         .assert_json_path("members.1.checked_in", false);
 
+    app.post(&badge).acting_as(&host_2).await.assert_forbidden();
+    let ticket: serde_json::Value = app.post(&badge).acting_as(&receptionist).await.json();
+    let link = format!("/api/v1/badge-print/{}", ticket["token"].as_str().unwrap());
+    let card = app.get(&link).await;
+    card.assert_ok();
+    assert!(card.text().contains("KTM-042"));
+    assert!(card.text().contains("value=\"portrait\""));
+    assert!(card.text().contains("54mm 85.6mm"));
+    assert!(card.text().contains("85.6mm 54mm"));
+    assert!(card.text().contains("<svg"));
+    assert!(!card.text().contains("Sertakan foto"));
+    app.get(&link).await.assert_not_found();
+
     // Receptionist completes check-out.
     app.post(format!("/api/v1/agency/visits/{visit_id}/check-out"))
         .acting_as(&receptionist)
@@ -153,6 +169,7 @@ async fn full_scheduled_group_lifecycle_delegation_reschedule_and_lobby_checkin_
         .await
         .assert_ok()
         .assert_json_path("data.status", "checked_out");
+    app.post(&badge).acting_as(&receptionist).await.assert_status(409);
 
     let detail = app
         .get(format!("/api/v1/agency/visits/{visit_id}"))
