@@ -61,11 +61,13 @@ export function ParentPortalPage(): JSX.Element {
   const filterAgencyId = signal<string | null>(null);
   const overview = signal<ParentReportOverview | null>(null);
   const ikmReport = signal<ParentIkmReport | null>(null);
+  const overviewError = signal<string | null>(null);
   const overviewLoading = signal(false);
 
   // Agencies management
   const agencies = signal<ParentAgencyView[]>([]);
   const agencySearch = signal("");
+  const agenciesError = signal<string | null>(null);
   const agenciesLoading = signal(false);
 
   // Create/Edit OPD modal
@@ -98,10 +100,12 @@ export function ParentPortalPage(): JSX.Element {
   const auditAction = signal("");
   const auditTargetType = signal<string | null>(null);
   const auditSearch = signal("");
+  const auditError = signal<string | null>(null);
   const auditLoading = signal(false);
 
   async function loadOverview(): Promise<void> {
     overviewLoading.set(true);
+    overviewError.set(null);
     try {
       const [res, ikm] = await Promise.all([
         getParentReportOverview({
@@ -118,7 +122,7 @@ export function ParentPortalPage(): JSX.Element {
       overview.set(res);
       ikmReport.set(ikm);
     } catch (err) {
-      error.set(
+      overviewError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat overview lintas OPD.",
       );
     } finally {
@@ -128,13 +132,14 @@ export function ParentPortalPage(): JSX.Element {
 
   async function loadAgencies(): Promise<void> {
     agenciesLoading.set(true);
+    agenciesError.set(null);
     try {
       const list = await listParentAgencies({
         q: agencySearch().trim() || undefined,
       });
       agencies.set(list);
     } catch (err) {
-      error.set(
+      agenciesError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat daftar OPD.",
       );
     } finally {
@@ -144,6 +149,7 @@ export function ParentPortalPage(): JSX.Element {
 
   async function loadAuditLogs(): Promise<void> {
     auditLoading.set(true);
+    auditError.set(null);
     try {
       const logs = await listParentAuditLogs({
         agency_id: auditAgencyId(),
@@ -154,7 +160,7 @@ export function ParentPortalPage(): JSX.Element {
       });
       auditLogs.set(logs);
     } catch (err) {
-      error.set(
+      auditError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat Audit Log global.",
       );
     } finally {
@@ -324,14 +330,14 @@ export function ParentPortalPage(): JSX.Element {
       >
         <Card>
           <SectionHeader
-            title={id.parent.title}
-            subtitle="Tata kelola multi-OPD, agregat statistik lintas instansi, dan jejak Audit Log terpusat."
+            title={isSuperAdmin() ? id.parent.title : "Ringkasan lintas OPD"}
+            subtitle={isSuperAdmin() ? "Kelola OPD dan tinjau aktivitas portal." : "Pantau kinerja layanan kunjungan seluruh OPD."}
           />
           <AlertBanner tone="info" message={id.parent.privacyNotice} />
           <SegmentTabs
             tabs={[
               { key: "overview", label: id.parent.tabOverview, testID: "parent-tab-overview" },
-              { key: "agencies", label: id.parent.tabAgencies, testID: "parent-tab-agencies" },
+              { key: "agencies", label: isSuperAdmin() ? id.parent.tabAgencies : "Daftar OPD", testID: "parent-tab-agencies" },
               { key: "audit_logs", label: id.parent.tabAuditLogs, testID: "parent-tab-audit" },
             ]}
             activeKey={activeTab()}
@@ -386,13 +392,16 @@ export function ParentPortalPage(): JSX.Element {
             </View>
           </Card>
 
+          <If when={Boolean(overviewError())}>
+            <AlertBanner tone="danger" message={overviewError() ?? ""} />
+          </If>
           <If when={overviewLoading()}>
             <Card>
               <Text class="text-sm text-slate-500">{id.common.loading}</Text>
             </Card>
           </If>
 
-          <If when={Boolean(overview())}>
+          <If when={!overviewLoading() && !overviewError() && Boolean(overview())}>
             <View class="flex-row flex-wrap gap-3">
               <StatCard
                 label="OPD Terdaftar"
@@ -453,7 +462,7 @@ export function ParentPortalPage(): JSX.Element {
                     <Text class="text-xs font-bold text-slate-700">Rata-Rata 9 Unsur PermenPANRB 14/2017</Text>
                     <Each of={ikmReport()?.elements ?? []}>
                       {(el) => (
-                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5">
+                        <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-1.5">
                           <Text class="text-xs text-slate-800">
                             {el().code}. {el().label}
                           </Text>
@@ -468,7 +477,7 @@ export function ParentPortalPage(): JSX.Element {
                     <Text class="text-xs font-bold text-slate-700">Peringkat IKM per OPD</Text>
                     <Each of={ikmReport()?.by_agency ?? []}>
                       {(ag) => (
-                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
+                        <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
                           <Text class="text-xs text-slate-800">
                             {ag().short_name} ({ag().respondent_count} resp.)
                           </Text>
@@ -499,7 +508,7 @@ export function ParentPortalPage(): JSX.Element {
                     <View class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex-row flex-wrap items-center justify-between gap-3">
                       <View class="gap-0.5 flex-1 min-w-[220px]">
                         <View class="flex-row items-center gap-2">
-                          <Text class="text-sm font-bold text-[#0f2d52]">
+                          <Text class="flex-1 text-sm font-bold text-[#0f2d52]">
                             {ag().short_name} — {ag().name}
                           </Text>
                           <Badge
@@ -513,7 +522,7 @@ export function ParentPortalPage(): JSX.Element {
                           {ag().approval_rate_percent}%
                         </Text>
                       </View>
-                      <View class="flex-row gap-2">
+                      <View class="flex-row flex-wrap gap-2">
                         <Badge label={`${ag().total_visits} kunjungan`} tone="info" />
                         <Badge label={`${ag().total_actual_guests} tamu`} tone="success" />
                       </View>
@@ -553,16 +562,22 @@ export function ParentPortalPage(): JSX.Element {
               <AppButton label={id.common.search} onPress={() => void loadAgencies()} />
             </View>
 
+            <If when={Boolean(agenciesError())}>
+              <AlertBanner tone="danger" message={agenciesError() ?? ""} />
+            </If>
             <If when={agenciesLoading()}>
               <Text class="text-xs text-slate-500">{id.common.loading}</Text>
             </If>
             <View class="gap-3">
-              <Each of={agencies()}>
+              <If when={!agenciesLoading() && !agenciesError() && agencies().length === 0}>
+                <EmptyState title="Tidak ada OPD yang sesuai." />
+              </If>
+              <Each of={!agenciesLoading() && !agenciesError() ? agencies() : []}>
                 {(ag) => (
                   <View class="rounded-xl border border-slate-300 bg-slate-50/70 p-4 flex-row flex-wrap items-center justify-between gap-3">
                     <View class="gap-1 flex-1 min-w-[240px]">
                       <View class="flex-row flex-wrap items-center gap-2">
-                        <Text class="text-sm font-bold text-[#0f2d52]">
+                        <Text class="flex-1 text-sm font-bold text-[#0f2d52]">
                           {ag().short_name} — {ag().name}
                         </Text>
                         <Badge
@@ -659,28 +674,31 @@ export function ParentPortalPage(): JSX.Element {
               />
             </View>
 
+            <If when={Boolean(auditError())}>
+              <AlertBanner tone="danger" message={auditError() ?? ""} />
+            </If>
             <If when={auditLoading()}>
               <Text class="text-xs text-slate-500">{id.common.loading}</Text>
             </If>
-            <If when={!auditLoading() && auditLogs().length === 0}>
+            <If when={!auditLoading() && !auditError() && auditLogs().length === 0}>
               <EmptyState title="Tidak ada catatan Audit Log sesuai filter." />
             </If>
 
             <View class="gap-2.5">
-              <Each of={auditLogs()}>
+              <Each of={!auditLoading() && !auditError() ? auditLogs() : []}>
                 {(log) => (
                   <View class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 gap-1">
-                    <View class="flex-row flex-wrap items-center justify-between gap-2">
+                    <View class="gap-1">
                       <View class="flex-row flex-wrap items-center gap-2">
                         <Badge label={log().action} tone="info" />
                         <If when={Boolean(log().agency_short_name)}>
                           <Badge label={log().agency_short_name ?? ""} tone="neutral" />
                         </If>
-                        <Text class="text-xs font-semibold text-slate-700">
-                          {log().target_type}
-                          {log().target_id ? ` · ${log().target_id}` : ""}
-                        </Text>
                       </View>
+                      <Text class="text-xs font-semibold text-slate-700">
+                        {log().target_type}
+                        {log().target_id ? ` · ${log().target_id}` : ""}
+                      </Text>
                       <Text class="text-[11px] text-slate-500">
                         {formatDateTimeId(log().created_at)}
                       </Text>

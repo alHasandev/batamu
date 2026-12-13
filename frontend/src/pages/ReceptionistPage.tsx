@@ -26,6 +26,7 @@ import type {
 import {
   AlertBanner,
   AppButton,
+  RefreshButton,
   AppCheckbox,
   AppInput,
   AppSelect,
@@ -62,6 +63,7 @@ export function ReceptionistPage(): JSX.Element {
   const hosts = signal<AgencyHostOption[]>([]);
   const loading = signal(false);
   const error = signal<string | null>(null);
+  const loadError = signal<string | null>(null);
   const feedback = signal<string | null>(null);
 
   // Filters & HID scanner box
@@ -107,7 +109,7 @@ export function ReceptionistPage(): JSX.Element {
   async function loadLookupsAndVisits(): Promise<void> {
     if (!hasAccess()) return;
     loading.set(true);
-    error.set(null);
+    loadError.set(null);
     try {
       const [depts, locs, rooms, hostList] = await Promise.all([
         listAgencyDepartments(true),
@@ -123,7 +125,7 @@ export function ReceptionistPage(): JSX.Element {
       if (!walkInLocId() && locs[0]) walkInLocId.set(locs[0].id);
       await loadVisitsList();
     } catch (err) {
-      error.set(err instanceof ApiError ? err.firstError() : "Gagal memuat data lobi.");
+      loadError.set(err instanceof ApiError ? err.firstError() : "Gagal memuat data lobi.");
     } finally {
       loading.set(false);
     }
@@ -131,7 +133,7 @@ export function ReceptionistPage(): JSX.Element {
 
   async function loadVisitsList(): Promise<void> {
     loading.set(true);
-    error.set(null);
+    loadError.set(null);
     try {
       const list = await listAgencyVisits({
         date: dateFilter().trim() || undefined,
@@ -142,7 +144,7 @@ export function ReceptionistPage(): JSX.Element {
       });
       visits.set(list);
     } catch (err) {
-      error.set(
+      loadError.set(
         err instanceof ApiError
           ? err.firstError()
           : "Gagal memuat daftar kunjungan.",
@@ -436,7 +438,7 @@ export function ReceptionistPage(): JSX.Element {
               }}
             />
 
-            <View class="flex-row flex-wrap items-end gap-2">
+            <View class="w-full flex-row flex-wrap items-end gap-2">
               <AppInput
                 testID="recep-date-filter"
                 label="Tanggal"
@@ -455,7 +457,7 @@ export function ReceptionistPage(): JSX.Element {
                   locationFilter.set(v);
                   void loadVisitsList();
                 }}
-                class="w-[180px]"
+                class="flex-1 min-w-[160px]"
               />
               <AppSwitch
                 checked={vipOnlyFilter()}
@@ -465,9 +467,8 @@ export function ReceptionistPage(): JSX.Element {
                   void loadVisitsList();
                 }}
               />
-              <AppButton
-                label={id.common.refresh}
-                variant="secondary"
+              <RefreshButton
+                busy={loading()}
                 onPress={() => void loadVisitsList()}
               />
               <If when={Boolean(dateFilter())}>
@@ -487,8 +488,11 @@ export function ReceptionistPage(): JSX.Element {
           <If when={loading()}>
             <Text class="text-sm text-slate-500">{id.common.loading}</Text>
           </If>
+          <If when={!loading() && Boolean(loadError())}>
+            <AlertBanner tone="danger" message={loadError() ?? ""} />
+          </If>
 
-          <If when={!loading() && visits().length === 0}>
+          <If when={!loading() && !loadError() && visits().length === 0}>
             <EmptyState
               title="Belum ada kunjungan untuk filter saat ini."
               description="Gunakan kotak pemindai QR di atas atau pilih 'Semua Tanggal' untuk melihat jadwal lainnya."
@@ -496,7 +500,7 @@ export function ReceptionistPage(): JSX.Element {
           </If>
 
           <View class="gap-3">
-            <Each of={visits()}>
+            <Each of={!loading() && !loadError() ? visits() : []}>
               {(visit) => (
                 <View class="rounded-xl border border-slate-300 bg-slate-50/70 p-4 gap-3">
                   <View class="flex-row flex-wrap items-start justify-between gap-3">

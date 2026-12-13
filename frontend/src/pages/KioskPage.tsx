@@ -1,4 +1,4 @@
-import { cleanup, untracked, signal, Text, View, type JSX } from "nsh";
+import { cleanup, effect, untracked, signal, Text, View, type JSX } from "nsh";
 import { Button, type SelectItem } from "nsh/base";
 
 import {
@@ -40,10 +40,15 @@ import { openServerSettingsModal } from "../components/ServerSettingsModal";
 
 type KioskScreen = "menu" | "walk_in" | "scan" | "confirmation";
 
-export function KioskPage(): JSX.Element {
+export function KioskPage(props: { onLockedChange: (locked: boolean) => void }): JSX.Element {
   const session = signal<KioskSessionResponse | null>(null);
   const checkingSession = signal(true);
   const screen = signal<KioskScreen>("menu");
+
+  effect(() => {
+    props.onLockedChange(!checkingSession() && !session());
+  });
+  cleanup(() => props.onLockedChange(false));
 
   // Unlock screen state
   const agencies = signal<PublicAgencySummary[]>([]);
@@ -331,7 +336,7 @@ export function KioskPage(): JSX.Element {
       {/* LOCKED STATE: PIN UNLOCK SCREEN */}
       <If when={!checkingSession() && !session()}>
         <Card class="max-w-[640px] w-full self-center">
-          <View class="flex-row items-center justify-between gap-2">
+          <View class="flex-row flex-wrap items-center justify-between gap-2">
             <Badge label={id.kiosk.lockedBadge} tone="warning" />
             <View class="flex-row items-center gap-2">
               <If when={isNativePlatform()}>

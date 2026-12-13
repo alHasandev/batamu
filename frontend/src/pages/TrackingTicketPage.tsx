@@ -61,7 +61,11 @@ export function TrackingTicketPage(props: {
   async function loadVisit(code: string, token: string): Promise<void> {
     const cleanCode = code.trim().toUpperCase();
     const cleanToken = token.trim();
-    if (!cleanCode || !cleanToken) return;
+    if (!cleanCode || !cleanToken) {
+      detail.set(null);
+      error.set("Masukkan kode kunjungan dan token pelacakan.");
+      return;
+    }
     loading.set(true);
     error.set(null);
     feedback.set(null);
@@ -93,6 +97,23 @@ export function TrackingTicketPage(props: {
       }
     });
   });
+
+  function handleLookup(): void {
+    if (loading()) return;
+    feedback.set(null);
+    if (!codeInput().trim() || !tokenInput().trim()) {
+      detail.set(null);
+      error.set("Masukkan kode kunjungan dan token pelacakan.");
+      return;
+    }
+    const code = codeInput().trim().toUpperCase();
+    const token = tokenInput().trim();
+    if (code === props.initialCode && token === props.initialToken) {
+      void loadVisit(code, token);
+      return;
+    }
+    navigateTo({ name: "track", code, token }, "replace");
+  }
 
   async function handleConfirmReschedule(): Promise<void> {
     const cur = detail();
@@ -180,7 +201,7 @@ export function TrackingTicketPage(props: {
 
   return (
     <View class="gap-5">
-      <View class="flex-row items-center justify-between gap-2">
+      <View class="flex-row flex-wrap items-center justify-between gap-2">
         <AppButton
           label={id.common.backToHome}
           variant="secondary"
@@ -208,6 +229,7 @@ export function TrackingTicketPage(props: {
                 tokenInput.set(parsed.trackingToken);
               }
             }}
+            onSubmit={handleLookup}
             class="flex-1 min-w-[220px]"
           />
           <AppInput
@@ -216,18 +238,14 @@ export function TrackingTicketPage(props: {
             value={tokenInput()}
             placeholder="Token rahasia"
             onChange={(val) => tokenInput.set(val)}
+            onSubmit={handleLookup}
             class="flex-1 min-w-[220px]"
           />
           <AppButton
             testID="track-lookup-btn"
             label={id.publicPortal.trackSubmit}
-            onPress={() => {
-              navigateTo(
-                { name: "track", code: codeInput(), token: tokenInput() },
-                "replace",
-              );
-              void loadVisit(codeInput(), tokenInput());
-            }}
+            busy={loading()}
+            onPress={handleLookup}
           />
         </View>
       </Card>
@@ -253,7 +271,7 @@ export function TrackingTicketPage(props: {
         />
       </If>
 
-      <If when={Boolean(detail())}>
+      <If when={!loading() && Boolean(detail())}>
         <Card>
           <View class="flex-row flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-4">
             <View class="gap-1">
@@ -427,7 +445,7 @@ export function TrackingTicketPage(props: {
                 <Each of={detail()?.members ?? []}>
                   {(member) => (
                     <View class="flex-row items-center justify-between rounded-lg bg-slate-50 border border-slate-200 px-3 py-2">
-                      <Text class="text-xs font-medium text-slate-800">
+                      <Text class="flex-1 mr-2 text-xs font-medium text-slate-800">
                         {member().full_name}
                         {member().title_or_role
                           ? ` — ${member().title_or_role}`

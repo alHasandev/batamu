@@ -5,6 +5,7 @@ import type { PublicAgencySummary } from "../api/types";
 import {
   AlertBanner,
   AppButton,
+  RefreshButton,
   AppInput,
   Badge,
   Card,
@@ -26,20 +27,24 @@ export function PublicDirectoryPage(): JSX.Element {
   const trackToken = signal("");
   const trackError = signal<string | null>(null);
 
+  let requestId = 0;
+
   async function fetchAgencies(q?: string): Promise<void> {
+    const currentRequest = ++requestId;
     loading.set(true);
     error.set(null);
     try {
       const list = await listPublicAgencies(q);
-      agencies.set(list);
+      if (currentRequest === requestId) agencies.set(list);
     } catch (err) {
+      if (currentRequest !== requestId) return;
       error.set(
         err instanceof Error
           ? err.message
           : "Gagal memuat daftar OPD. Pastikan koneksi ke backend API tersedia.",
       );
     } finally {
-      loading.set(false);
+      if (currentRequest === requestId) loading.set(false);
     }
   }
 
@@ -64,17 +69,136 @@ export function PublicDirectoryPage(): JSX.Element {
 
   return (
     <View class="gap-5">
-      {/* Formal Government Hero */}
-      <View class="rounded-2xl bg-[#0f2d52] border border-[#1e3a5f] p-6 gap-3">
-        <Badge label={id.app.parentPortal} tone="info" />
-        <Text class="text-2xl font-bold text-white">
-          {id.publicPortal.heroTitle}
-        </Text>
-        <Text class="text-sm leading-6 text-sky-100 max-w-[780px]">
-          {id.publicPortal.heroDescription}
-        </Text>
-      </View>
+      {/* OPD Directory Search & Cards */}
+      <Card>
+        <SectionHeader
+          title={id.publicPortal.heroTitle}
+          subtitle={id.publicPortal.heroDescription}
+          right={
+            <RefreshButton
+              testID="home-refresh-agencies"
+              busy={loading()}
+              onPress={() => void fetchAgencies(searchQuery())}
+            />
+          }
+        />
 
+        <View class="flex-row flex-wrap items-end gap-3">
+          <AppInput
+            testID="home-agency-search"
+            label="Cari instansi atau OPD"
+            placeholder={id.publicPortal.searchPlaceholder}
+            value={searchQuery()}
+            onChange={(val) => searchQuery.set(val)}
+            onSubmit={() => void fetchAgencies(searchQuery())}
+            class="flex-1 min-w-[200px]"
+          />
+          <AppButton
+            testID="home-agency-search-btn"
+            label={id.common.search}
+            onPress={() => void fetchAgencies(searchQuery())}
+          />
+          <If when={searchQuery().trim().length > 0}>
+            <AppButton
+              label={id.common.reset}
+              variant="secondary"
+              onPress={() => {
+                searchQuery.set("");
+                void fetchAgencies();
+              }}
+            />
+          </If>
+        </View>
+
+        <If when={Boolean(error())}>
+          <AlertBanner tone="danger" title="Kendala Memuat Direktori" message={error() ?? ""} />
+        </If>
+
+        <If when={loading()}>
+          <Text class="text-sm text-slate-500 py-4">{id.common.loading}</Text>
+        </If>
+
+        <If when={!loading() && !error() && agencies().length === 0}>
+          <EmptyState
+            title={id.publicPortal.noAgenciesMatch}
+            description="Periksa ejaan nama atau singkatan OPD, atau atur ulang pencarian."
+          />
+        </If>
+
+        <If when={!loading() && !error() && agencies().length > 0}>
+          <Text class="text-sm text-slate-600">{agencies().length} instansi ditemukan</Text>
+          <View class="flex-row flex-wrap gap-4">
+            <Each of={agencies()}>
+              {(agency) => {
+                const hours = () => summarizeOperatingHours(agency().operating_hours_json);
+                return (
+                  <View class="flex-1 min-w-[260px] max-w-[420px] rounded-xl border border-slate-300 bg-slate-50/70 p-4 justify-between gap-4">
+                    <View class="gap-3">
+                      <View class="flex-row items-center gap-3">
+                        <If
+                          when={Boolean(agency().logo_object_key)}
+                          else={
+                            <View class="w-12 h-12 rounded-xl bg-[#0f2d52] items-center justify-center">
+                              <Text class="text-sm font-bold text-white">
+                                {agency().short_name.slice(0, 4)}
+                              </Text>
+                            </View>
+                          }
+                        >
+                          <Image
+                            src={agencyLogoUrl(agency().slug)}
+                            accessibilityLabel={`Logo ${agency().name}`}
+                            class="w-12 h-12 rounded-xl bg-white border border-slate-200"
+                          />
+                        </If>
+                        <View class="flex-1 gap-0.5">
+                          <Text class="text-xs font-bold uppercase text-sky-800">
+                            {agency().short_name}
+                          </Text>
+                          <Text class="text-base font-bold text-slate-900">
+                            {agency().name}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View class="flex-row flex-wrap gap-1.5">
+                        <Badge
+                          label={
+                            agency().require_letter_for_group
+                              ? id.publicPortal.groupLetterBadgeRequired
+                              : "Rombongan Tanpa Wajib Surat"
+                          }
+                          tone={agency().require_letter_for_group ? "warning" : "neutral"}
+                        />
+                        <If when={agency().use_visitor_badge}>
+                          <Badge label={id.publicPortal.badgePolicyOn} tone="info" />
+                        </If>
+                      </View>
+
+                      <View class="rounded-lg bg-white border border-slate-200 p-2.5 gap-1">
+                        <Text class="text-[11px] font-semibold text-slate-600">
+                          {id.publicPortal.operatingHoursTitle}
+                        </Text>
+                        <Text class="text-xs text-slate-700">
+                          {hours()[0] ?? "Senin – Jumat: 08:00 – 16:00"}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <AppButton
+                      testID={`select-agency-${agency().slug}`}
+                      label={id.publicPortal.selectAgencyAction}
+                      onPress={() =>
+                        navigateTo({ name: "agency", slug: agency().slug })
+                      }
+                    />
+                  </View>
+                );
+              }}
+            </Each>
+          </View>
+        </If>
+      </Card>
       {/* Quick Track Bar */}
       <Card>
         <SectionHeader
@@ -118,134 +242,6 @@ export function PublicDirectoryPage(): JSX.Element {
         </View>
       </Card>
 
-      {/* OPD Directory Search & Cards */}
-      <Card>
-        <SectionHeader
-          title="Direktori Instansi / OPD Layanan Tamu"
-          subtitle="Pilih OPD tujuan untuk mengajukan permohonan Kunjungan Individu maupun Rombongan."
-          right={
-            <AppButton
-              testID="home-refresh-agencies"
-              label={id.common.refresh}
-              variant="secondary"
-              size="sm"
-              onPress={() => void fetchAgencies(searchQuery())}
-            />
-          }
-        />
-
-        <View class="flex-row flex-wrap items-end gap-3">
-          <AppInput
-            testID="home-agency-search"
-            placeholder={id.publicPortal.searchPlaceholder}
-            value={searchQuery()}
-            onChange={(val) => searchQuery.set(val)}
-            onSubmit={() => void fetchAgencies(searchQuery())}
-            class="flex-1 min-w-[240px]"
-          />
-          <AppButton
-            testID="home-agency-search-btn"
-            label={id.common.search}
-            onPress={() => void fetchAgencies(searchQuery())}
-          />
-          <If when={searchQuery().trim().length > 0}>
-            <AppButton
-              label={id.common.reset}
-              variant="secondary"
-              onPress={() => {
-                searchQuery.set("");
-                void fetchAgencies();
-              }}
-            />
-          </If>
-        </View>
-
-        <If when={Boolean(error())}>
-          <AlertBanner tone="danger" title="Kendala Memuat Direktori" message={error() ?? ""} />
-        </If>
-
-        <If when={loading()}>
-          <Text class="text-sm text-slate-500 py-4">{id.common.loading}</Text>
-        </If>
-
-        <If when={!loading() && agencies().length === 0}>
-          <EmptyState
-            title={id.publicPortal.noAgenciesMatch}
-            description="Periksa kembali ejaan nama atau singkatan OPD, atau klik Muat Ulang."
-          />
-        </If>
-
-        <View class="flex-row flex-wrap gap-4">
-          <Each of={agencies()}>
-            {(agency) => {
-              const hours = () => summarizeOperatingHours(agency().operating_hours_json);
-              return (
-                <View class="flex-1 min-w-[290px] max-w-[420px] rounded-xl border border-slate-300 bg-slate-50/70 p-4 justify-between gap-4">
-                  <View class="gap-3">
-                    <View class="flex-row items-center gap-3">
-                      <If
-                        when={Boolean(agency().logo_object_key)}
-                        else={
-                          <View class="w-12 h-12 rounded-xl bg-[#0f2d52] items-center justify-center">
-                            <Text class="text-sm font-bold text-white">
-                              {agency().short_name.slice(0, 4)}
-                            </Text>
-                          </View>
-                        }
-                      >
-                        <Image
-                          src={agencyLogoUrl(agency().slug)}
-                          accessibilityLabel={`Logo ${agency().name}`}
-                          class="w-12 h-12 rounded-xl bg-white border border-slate-200"
-                        />
-                      </If>
-                      <View class="flex-1 gap-0.5">
-                        <Text class="text-xs font-bold uppercase text-sky-800">
-                          {agency().short_name}
-                        </Text>
-                        <Text class="text-base font-bold text-slate-900">
-                          {agency().name}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View class="flex-row flex-wrap gap-1.5">
-                      <Badge
-                        label={
-                          agency().require_letter_for_group
-                            ? id.publicPortal.groupLetterBadgeRequired
-                            : "Rombongan Tanpa Wajib Surat"
-                        }
-                        tone={agency().require_letter_for_group ? "warning" : "neutral"}
-                      />
-                      <If when={agency().use_visitor_badge}>
-                        <Badge label={id.publicPortal.badgePolicyOn} tone="info" />
-                      </If>
-                    </View>
-
-                    <View class="rounded-lg bg-white border border-slate-200 p-2.5 gap-1">
-                      <Text class="text-[11px] font-semibold text-slate-600">
-                        {id.publicPortal.operatingHoursTitle}
-                      </Text>
-                      <Text class="text-xs text-slate-700">
-                        {hours()[0] ?? "Senin – Jumat: 08:00 – 16:00"}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <AppButton
-                    testID={`select-agency-${agency().slug}`}
-                    label={id.publicPortal.selectAgencyAction}
-                    onPress={() =>
-                      navigateTo({ name: "agency", slug: agency().slug })
-                    }
-                  />
-                </View>
-              );
-            }}
-          </Each>
-        </View>
-      </Card>
     </View>
   );
 }

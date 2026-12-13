@@ -1,5 +1,5 @@
-import { signal, Scroll, Text, View, type JSX } from "nsh";
-import { Button } from "nsh/base";
+import { Canvas, signal, Scroll, Text, View, type JSX } from "nsh";
+import { Avatar, Button, Collapsible, Popover, Tab, Tabs } from "nsh/base";
 
 import {
   ApiError,
@@ -151,8 +151,15 @@ export function AppShell(props: {
   children?: JSX.Element;
   hideHeaderNav?: boolean;
 }): JSX.Element {
+  const profileOpen = signal(false);
+  const staffOpen = signal(false);
   const user = () => currentUser();
   const routeName = () => currentRoute().name;
+
+  function openWorkspace(name: "receptionist" | "approvals" | "admin" | "parent"): void {
+    staffOpen.set(false);
+    navigateTo({ name });
+  }
 
   const canSeeReceptionist = () => {
     const r = user()?.role;
@@ -187,7 +194,7 @@ export function AppShell(props: {
             <Button
               testID="brand-home-btn"
               onPress={() => navigateTo({ name: "home" })}
-              class="gap-0.5 rounded-lg p-1 hover:bg-white/5"
+              class="flex-1 min-w-[150px] min-h-[44px] gap-0.5 rounded-lg p-1 items-start hover:bg-white/5"
             >
               <Text class="text-[11px] font-semibold tracking-wider text-sky-300">
                 {id.app.governmentBanner}
@@ -196,65 +203,106 @@ export function AppShell(props: {
               <Text class="text-sm text-white">{id.app.subtitle}</Text>
             </Button>
 
-            <View class="flex-row flex-wrap items-center gap-2">
-              <If when={Boolean(user())}>
-                <View class="bg-[#163b6b] border border-sky-400/30 rounded-lg px-3 py-1.5 gap-0.5">
-                  <Text class="text-xs font-semibold text-white">
-                    {user()?.full_name}
-                  </Text>
-                  <Text class="text-[11px] text-sky-200">
-                    {id.roles[user()?.role ?? ""] ?? user()?.role}
-                    {user()?.agency ? ` · ${user()?.agency?.short_name}` : ""}
-                  </Text>
-                </View>
-              </If>
-
-              <If when={canSeeNotifications()}>
+            <View class="flex-row items-center gap-2">
+              <If when={!props.hideHeaderNav && canSeeNotifications()}>
                 <Button
                   testID="header-notifications-btn"
+                  accessibilityLabel={unreadCount() ? `Notifikasi, ${unreadCount()} belum dibaca` : id.nav.notifications}
                   onPress={() => {
                     notificationsOpen.set(true);
                     void loadInAppNotifications();
                   }}
-                  class="rounded-lg bg-[#163b6b] border border-sky-400/30 px-3 py-2 hover:bg-[#1c4a85]"
+                  class="w-[44px] h-[44px] rounded-full items-center justify-center hover:bg-white/10"
                 >
-                  <Text class="text-xs font-semibold text-white">
-                    {id.nav.notifications}
-                    {unreadCount() > 0 ? ` (${unreadCount()})` : ""}
-                  </Text>
+                  <Canvas class="w-[24px] h-[24px]" draw={(ctx) => {
+                    ctx.strokeStyle = "#ffffff";
+                    ctx.lineWidth = 1.8;
+                    ctx.lineCap = "round";
+                    ctx.lineJoin = "round";
+                    ctx.beginPath();
+                    ctx.moveTo(12, 2);
+                    ctx.lineTo(12, 4);
+                    ctx.moveTo(6, 10);
+                    ctx.arc(12, 10, 6, Math.PI, 2 * Math.PI);
+                    ctx.quadraticCurveTo(18, 15, 20, 17);
+                    ctx.lineTo(4, 17);
+                    ctx.quadraticCurveTo(6, 15, 6, 10);
+                    ctx.moveTo(10, 20);
+                    ctx.quadraticCurveTo(12, 23, 14, 20);
+                    ctx.stroke();
+                  }} />
+                  <If when={unreadCount() > 0}>
+                    <View class="absolute top-0 right-0 rounded-full bg-red-700 border border-white min-w-[18px] h-[18px] px-1 items-center justify-center">
+                      <Text class="text-[10px] font-bold text-white">{unreadCount() > 99 ? "99+" : unreadCount()}</Text>
+                    </View>
+                  </If>
                 </Button>
               </If>
 
-              <If when={Boolean(user())}>
-                <Button
-                  testID="header-change-pwd-btn"
-                  onPress={() => {
-                    pwdError.set(null);
-                    pwdSuccess.set(null);
-                    passwordModalOpen.set(true);
-                  }}
-                  class="rounded-lg bg-white/10 px-3 py-2 hover:bg-white/20"
+              <If when={Boolean(user()) && !props.hideHeaderNav}>
+                <Popover
+                  open={profileOpen()}
+                  onOpenChange={({ open }) => profileOpen.set(open)}
+                  align="end"
+                  offset={8}
+                  margin={12}
+                  popupClass="w-[272px] bg-white border border-slate-200 rounded-xl shadow-lg p-2"
+                  trigger={
+                    <Button
+                      testID="header-profile-btn"
+                      accessibilityLabel={`Menu profil ${user()?.full_name ?? ""}`}
+                      class="w-[44px] h-[44px] rounded-full items-center justify-center border border-sky-200"
+                    >
+                      <Avatar
+                        name={user()?.full_name.split(",")[0]}
+                        accessibilityLabel=""
+                        class="w-10 h-10 rounded-full overflow-hidden"
+                        fallbackClass="rounded-full bg-sky-100 text-[#0f2d52] font-bold text-sm items-center justify-center"
+                      />
+                    </Button>
+                  }
                 >
-                  <Text class="text-xs font-semibold text-white">
-                    {id.nav.changePassword}
-                  </Text>
-                </Button>
-                <Button
-                  testID="header-logout-btn"
-                  onPress={() => void performLogout(true)}
-                  class="rounded-lg bg-red-700/90 px-3 py-2 hover:bg-red-700"
-                >
-                  <Text class="text-xs font-semibold text-white">
-                    {id.nav.logout}
-                  </Text>
-                </Button>
+                  <View class="px-3 py-3 gap-1 border-b border-slate-200 mb-1">
+                    <Text class="text-sm font-bold text-slate-900">{user()?.full_name}</Text>
+                    <Text class="text-xs text-slate-600">
+                      {id.roles[user()?.role ?? ""] ?? user()?.role}
+                      {user()?.agency ? ` · ${user()?.agency?.short_name}` : ""}
+                    </Text>
+                  </View>
+                  <Button
+                    testID="header-change-pwd-btn"
+                    onPress={() => {
+                      profileOpen.set(false);
+                      currentPwd.set("");
+                      newPwd.set("");
+                      confirmPwd.set("");
+                      pwdError.set(null);
+                      pwdSuccess.set(null);
+                      passwordModalOpen.set(true);
+                    }}
+                    class="min-h-[44px] justify-center rounded-lg px-3 hover:bg-slate-100"
+                  >
+                    <Text class="text-sm font-medium text-slate-800">{id.nav.changePassword}</Text>
+                  </Button>
+                  <Button
+                    testID="header-logout-btn"
+                    onPress={() => {
+                      profileOpen.set(false);
+                      staffOpen.set(false);
+                      void performLogout(true);
+                    }}
+                    class="min-h-[44px] justify-center rounded-lg px-3 hover:bg-red-50"
+                  >
+                    <Text class="text-sm font-semibold text-red-700">{id.nav.logout}</Text>
+                  </Button>
+                </Popover>
               </If>
 
               <If when={isNativePlatform()}>
                 <Button
                   testID="header-server-settings-btn"
                   onPress={openServerSettingsModal}
-                  class="rounded-lg bg-white/10 px-3 py-2 hover:bg-white/20"
+                  class="min-h-[44px] rounded-lg bg-white/10 px-3 py-2 justify-center hover:bg-white/20"
                 >
                   <Text class="text-xs font-semibold text-white">
                     Pengaturan Server
@@ -262,11 +310,11 @@ export function AppShell(props: {
                 </Button>
               </If>
 
-              <If when={!user() && !props.hideHeaderNav}>
+              <If when={!user() && !props.hideHeaderNav && routeName() !== "login"}>
                 <Button
                   testID="header-login-btn"
                   onPress={() => navigateTo({ name: "login" })}
-                  class="rounded-lg bg-sky-700 border border-sky-400/40 px-3.5 py-2 hover:bg-sky-600"
+                  class="min-h-[44px] rounded-lg bg-sky-700 border border-sky-400/40 px-3.5 py-2 justify-center hover:bg-sky-600"
                 >
                   <Text class="text-xs font-semibold text-white">
                     {id.nav.staffLogin}
@@ -277,56 +325,85 @@ export function AppShell(props: {
           </View>
 
           <If when={!props.hideHeaderNav}>
-            <View class="flex-row flex-wrap gap-2">
-              <NavPill
-                testID="nav-public"
-                label={id.nav.publicPortal}
-                active={routeName() === "home" || routeName() === "agency"}
-                onPress={() => navigateTo({ name: "home" })}
-              />
-              <NavPill
-                testID="nav-track"
-                label={id.nav.trackVisit}
-                active={routeName() === "track"}
-                onPress={() => navigateTo({ name: "track", code: "", token: "" })}
-              />
-              <NavPill
-                testID="nav-kiosk"
-                label={id.nav.kiosk}
-                active={routeName() === "kiosk"}
-                onPress={() => navigateTo({ name: "kiosk" })}
-              />
-              <If when={canSeeReceptionist()}>
-                <NavPill
-                  testID="nav-receptionist"
-                  label={id.nav.lobby}
-                  active={routeName() === "receptionist"}
-                  onPress={() => navigateTo({ name: "receptionist" })}
+            <View class="gap-3 md:flex-row md:items-start md:justify-between">
+              <Tabs
+                accessibilityLabel="Layanan publik"
+                class="w-full max-w-[440px] flex-row border-b border-sky-200/30"
+                indicatorClass="hidden"
+              >
+                <PublicTab
+                  testID="nav-public"
+                  label={id.nav.publicPortal}
+                  active={routeName() === "home" || routeName() === "agency"}
+                  onPress={() => navigateTo({ name: "home" })}
                 />
-              </If>
-              <If when={canSeeApprovals()}>
-                <NavPill
-                  testID="nav-approvals"
-                  label={id.nav.approvals}
-                  active={routeName() === "approvals"}
-                  onPress={() => navigateTo({ name: "approvals" })}
+                <PublicTab
+                  testID="nav-track"
+                  label={id.nav.trackVisit}
+                  active={routeName() === "track"}
+                  onPress={() => navigateTo({ name: "track", code: "", token: "" })}
                 />
-              </If>
-              <If when={canSeeAgencyAdmin()}>
-                <NavPill
-                  testID="nav-admin"
-                  label={id.nav.agencyAdmin}
-                  active={routeName() === "admin"}
-                  onPress={() => navigateTo({ name: "admin" })}
+                <PublicTab
+                  testID="nav-kiosk"
+                  label={id.nav.kiosk}
+                  active={routeName() === "kiosk"}
+                  onPress={() => navigateTo({ name: "kiosk" })}
                 />
-              </If>
-              <If when={canSeeParent()}>
-                <NavPill
-                  testID="nav-parent"
-                  label={id.nav.parentPortal}
-                  active={routeName() === "parent"}
-                  onPress={() => navigateTo({ name: "parent" })}
-                />
+              </Tabs>
+              <If when={Boolean(user())}>
+                <Collapsible
+                  class="gap-2 md:flex-1 md:items-end"
+                  open={user()?.role !== "agency_admin" || staffOpen()}
+                  content={
+                    <View class="flex-row flex-wrap gap-2 md:w-full md:justify-end">
+                      <If when={canSeeReceptionist()}>
+                        <NavPill
+                          testID="nav-receptionist"
+                          label={id.nav.lobby}
+                          active={routeName() === "receptionist"}
+                          onPress={() => openWorkspace("receptionist")}
+                        />
+                      </If>
+                      <If when={canSeeApprovals()}>
+                        <NavPill
+                          testID="nav-approvals"
+                          label={id.nav.approvals}
+                          active={routeName() === "approvals"}
+                          onPress={() => openWorkspace("approvals")}
+                        />
+                      </If>
+                      <If when={canSeeAgencyAdmin()}>
+                        <NavPill
+                          testID="nav-admin"
+                          label={user()?.role === "executive" ? "Laporan OPD" : id.nav.agencyAdmin}
+                          active={routeName() === "admin"}
+                          onPress={() => openWorkspace("admin")}
+                        />
+                      </If>
+                      <If when={canSeeParent()}>
+                        <NavPill
+                          testID="nav-parent"
+                          label={id.nav.parentPortal}
+                          active={routeName() === "parent"}
+                          onPress={() => openWorkspace("parent")}
+                        />
+                      </If>
+                    </View>
+                  }
+                >
+                  <If when={user()?.role === "agency_admin"}>
+                    <Button
+                      testID="nav-staff-toggle"
+                      accessibilityLabel="Menu pegawai"
+                      expanded={staffOpen()}
+                      onPress={() => staffOpen.set(!staffOpen())}
+                      class="self-start md:self-end flex-row items-center gap-2 min-h-[44px] px-3 rounded-lg bg-[#163b6b]"
+                    >
+                      <Text class="text-sm font-semibold text-white">Menu pegawai</Text>
+                      <Text class="text-sm text-sky-100">{staffOpen() ? "▴" : "▾"}</Text>
+                    </Button>
+                  </If>
+                </Collapsible>
               </If>
             </View>
           </If>
@@ -341,7 +418,7 @@ export function AppShell(props: {
 
         <View class="border-t border-slate-300 bg-white px-4 py-3 sm:px-6 mt-4">
           <View class="max-w-[1280px] w-full self-center flex-row flex-wrap items-center justify-between gap-2">
-            <Text class="text-[11px] text-slate-600">{id.app.footerNote}</Text>
+            <Text class="flex-1 min-w-[240px] text-xs text-slate-600">{id.app.footerNote}</Text>
             <Text class="text-[11px] font-semibold text-slate-500">
               {id.app.title} · Pemerintah Kota Banjarmasin
             </Text>
@@ -468,6 +545,26 @@ export function AppShell(props: {
   );
 }
 
+function PublicTab(props: {
+  label: string;
+  active: boolean;
+  testID: string;
+  onPress: () => void;
+}): JSX.Element {
+  return (
+    <Tab
+      testID={props.testID}
+      selected={props.active}
+      onPress={props.onPress}
+      class={`flex-1 min-h-[44px] items-center justify-center border-b-[3px] hover:bg-white/10 ${props.active ? "border-sky-300" : "border-transparent"}`}
+    >
+      <Text class={props.active ? "text-sm font-bold text-white" : "text-sm font-medium text-sky-100"}>
+        {props.label}
+      </Text>
+    </Tab>
+  );
+}
+
 function NavPill(props: {
   label: string;
   active: boolean;
@@ -481,8 +578,8 @@ function NavPill(props: {
       onPress={props.onPress}
       class={
         props.active
-          ? "rounded-lg bg-white px-3.5 py-2"
-          : "rounded-lg bg-[#163b6b] border border-sky-400/20 px-3.5 py-2 hover:bg-[#1c4a85]"
+          ? "min-h-[44px] rounded-lg bg-white px-3.5 py-2 justify-center"
+          : "min-h-[44px] rounded-lg bg-[#163b6b] border border-sky-400/20 px-3.5 py-2 justify-center hover:bg-[#1c4a85]"
       }
     >
       <Text

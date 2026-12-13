@@ -439,7 +439,7 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                       cleanable
                       items={meetingRoomItems()}
                       value={meetingRoomId()}
-                      placeholder="Pilih Ruang Rapat jika memerlukan ruangan"
+                      placeholder="Pilih ruang rapat"
                       error={fieldErr("meeting_room_id")}
                       onChange={(val) => {
                         meetingRoomId.set(val);
@@ -458,7 +458,7 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                     cleanable
                     items={hostItems()}
                     value={hostUserId()}
-                    placeholder="Pilih Pejabat / Tuan Rumah (jika tahu)"
+                    placeholder="Pilih tuan rumah"
                     error={fieldErr("host_user_id")}
                     onChange={(val) => hostUserId.set(val)}
                     class="flex-1 min-w-[240px]"
@@ -735,6 +735,7 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                         ? " (Wajib untuk Rombongan)"
                         : " (Opsional)"}
                     </Text>
+                    <Text class="text-xs text-slate-600">{id.visitForm.letterHint}</Text>
                     <If when={Boolean(letterFile())}>
                       <Text class="text-xs text-emerald-800 font-medium">
                         Terpilih: {letterFile()?.name} (
@@ -767,6 +768,7 @@ export function AgencyVisitFormPage(props: { slug: string }): JSX.Element {
                     <Text class="text-xs font-bold text-slate-800">
                       Foto Tamu / Identitas (Opsional)
                     </Text>
+                    <Text class="text-xs text-slate-600">{id.visitForm.photoHint}</Text>
                     <If when={Boolean(photoFile())}>
                       <Text class="text-xs text-emerald-800 font-medium">
                         Terpilih: {photoFile()?.name} (

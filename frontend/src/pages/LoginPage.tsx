@@ -1,5 +1,7 @@
 import { signal, Text, untracked, View, type JSX } from "nsh";
 
+import { Button, Collapsible } from "nsh/base";
+
 import {
   ApiError,
   getSsoProviders,
@@ -22,6 +24,7 @@ import { currentRoute, navigateTo } from "../router";
 import { defaultRouteForRole, setAuthenticatedUser } from "../state/session";
 
 export function LoginPage(): JSX.Element {
+  const rolesOpen = signal(false);
   const email = signal("");
   const password = signal("");
   const remember = signal(false);
@@ -65,6 +68,7 @@ export function LoginPage(): JSX.Element {
   }
 
   async function handleLogin(): Promise<void> {
+    if (busy()) return;
     error.set(null);
     if (!email().trim() || !password()) {
       error.set("Email dan kata sandi wajib diisi.");
@@ -92,8 +96,8 @@ export function LoginPage(): JSX.Element {
   }
 
   return (
-    <View class="flex-row flex-wrap items-start gap-5">
-      <Card class="flex-1 min-w-[300px] max-w-[520px]">
+    <View class="w-full max-w-[520px] self-center gap-4">
+      <Card class="w-full">
         <SectionHeader
           title={id.auth.loginTitle}
           subtitle={id.auth.loginSubtitle}
@@ -148,31 +152,45 @@ export function LoginPage(): JSX.Element {
         </If>
       </Card>
 
-      <Card class="flex-1 min-w-[280px]">
-        <SectionHeader
-          title={id.auth.rbacGuideTitle}
-          subtitle="Setiap akun terikat pada peran dan ruang lingkup OPD yang terisolasi di basis data."
-        />
-        <RoleRow
-          role={id.roles.receptionist!}
-          desc="Verifikasi QR Tiket Kunjungan di lobi, check-in (jumlah hadir & Kartu Tamu), pendaftaran cepat Tamu Langsung, dan check-out 1 klik."
-        />
-        <RoleRow
-          role={id.roles.approver_host!}
-          desc="Tinjau antrean permohonan Unit Kerja / OPD, unduh lampiran surat, Setujui, Tolak (beralasan), Jadwalkan Ulang, atau Alihkan."
-        />
-        <RoleRow
-          role={id.roles.agency_admin!}
-          desc="Kelola Unit Kerja, Lokasi + PIN Kiosk, Pegawai OPD, Pengaturan & Kop OPD, ekspor laporan, serta buka PII lengkap ber-Audit Log."
-        />
-        <RoleRow
-          role={id.roles.executive!}
-          desc="Memantau ringkasan statistik dan laporan eksekutif tanpa akses ke data identitas pribadi (PII) mentah."
-        />
-        <RoleRow
-          role={id.roles.super_admin!}
-          desc="Mengelola daftar OPD pada Portal Induk, membuat Admin awal OPD, meninjau agregat lintas OPD, serta mengaudit log global."
-        />
+      <Card class="w-full">
+        <Collapsible
+          open={rolesOpen()}
+          content={
+            <View class="gap-2 pt-2">
+              <RoleRow
+                role={id.roles.receptionist!}
+                desc="Melayani kedatangan dan kepulangan tamu."
+              />
+              <RoleRow
+                role={id.roles.approver_host!}
+                desc="Meninjau dan menanggapi permohonan kunjungan."
+              />
+              <RoleRow
+                role={id.roles.agency_admin!}
+                desc="Mengelola layanan dan laporan OPD."
+              />
+              <RoleRow
+                role={id.roles.executive!}
+                desc="Memantau statistik dan laporan kunjungan."
+              />
+              <RoleRow
+                role={id.roles.super_admin!}
+                desc="Mengelola portal dan daftar OPD."
+              />
+            </View>
+          }
+        >
+          <Button
+            testID="login-role-toggle"
+            accessibilityLabel={id.auth.rbacGuideTitle}
+            expanded={rolesOpen()}
+            onPress={() => rolesOpen.set(!rolesOpen())}
+            class="min-h-[44px] flex-row items-center justify-between gap-2"
+          >
+            <Text class="flex-1 text-base font-bold text-slate-900">{id.auth.rbacGuideTitle}</Text>
+            <Text class="text-sm text-slate-600">{rolesOpen() ? "▴" : "▾"}</Text>
+          </Button>
+        </Collapsible>
       </Card>
     </View>
   );

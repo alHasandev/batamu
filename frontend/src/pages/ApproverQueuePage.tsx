@@ -32,6 +32,7 @@ import { refreshUnreadBadge } from "../components/AppShell";
 import {
   AlertBanner,
   AppButton,
+  RefreshButton,
   AppInput,
   AppSelect,
   AppSwitch,
@@ -72,6 +73,7 @@ export function ApproverQueuePage(): JSX.Element {
   const loading = signal(false);
   const detailLoading = signal(false);
   const error = signal<string | null>(null);
+  const loadError = signal<string | null>(null);
   const feedback = signal<string | null>(null);
   const scheduleWarnings = signal<ScheduleWarning[]>([]);
 
@@ -120,7 +122,7 @@ export function ApproverQueuePage(): JSX.Element {
   async function initPage(): Promise<void> {
     if (!hasAccess()) return;
     loading.set(true);
-    error.set(null);
+    loadError.set(null);
     try {
       const [depts, locs, rooms, hostList, settings] = await Promise.all([
         listAgencyDepartments(true),
@@ -137,7 +139,7 @@ export function ApproverQueuePage(): JSX.Element {
       await loadQueue();
       void refreshUnreadBadge();
     } catch (err) {
-      error.set(
+      loadError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat antrean OPD.",
       );
     } finally {
@@ -147,7 +149,7 @@ export function ApproverQueuePage(): JSX.Element {
 
   async function loadQueue(): Promise<void> {
     loading.set(true);
-    error.set(null);
+    loadError.set(null);
     try {
       const list = await listAgencyVisits({
         status: statusFilter() === "all" ? undefined : statusFilter(),
@@ -163,7 +165,7 @@ export function ApproverQueuePage(): JSX.Element {
         selectedDetail.set(null);
       }
     } catch (err) {
-      error.set(
+      loadError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat antrean.",
       );
     } finally {
@@ -402,10 +404,8 @@ export function ApproverQueuePage(): JSX.Element {
             title={id.approver.title}
             subtitle={id.approver.queueHeading}
             right={
-              <AppButton
-                label={id.common.refresh}
-                variant="secondary"
-                size="sm"
+              <RefreshButton
+                busy={loading()}
                 onPress={() => void loadQueue()}
               />
             }
@@ -425,14 +425,15 @@ export function ApproverQueuePage(): JSX.Element {
                 void loadQueue();
               }}
             />
-            <View class="flex-row items-end gap-2">
+            <View class="flex-row flex-wrap items-end gap-2 w-full sm:w-auto">
               <AppInput
                 testID="approver-search-input"
+                label="Cari kunjungan"
                 placeholder="Cari kode / nama Tamu..."
                 value={searchFilter()}
                 onChange={(v) => searchFilter.set(v)}
                 onSubmit={() => void loadQueue()}
-                class="w-[220px]"
+                class="flex-1 min-w-0 sm:w-[220px]"
               />
               <AppButton label={id.common.search} onPress={() => void loadQueue()} />
             </View>
@@ -469,11 +470,14 @@ export function ApproverQueuePage(): JSX.Element {
             <If when={loading()}>
               <Text class="text-xs text-slate-500">{id.common.loading}</Text>
             </If>
-            <If when={!loading() && queue().length === 0}>
+            <If when={!loading() && Boolean(loadError())}>
+              <AlertBanner tone="danger" message={loadError() ?? ""} />
+            </If>
+            <If when={!loading() && !loadError() && queue().length === 0}>
               <EmptyState title="Tidak ada permohonan pada tab status ini." />
             </If>
             <View class="gap-2.5">
-              <Each of={queue()}>
+              <Each of={!loading() && !loadError() ? queue() : []}>
                 {(item) => {
                   const isSelected = () => selectedDetail()?.data.id === item().id;
                   return (
@@ -484,7 +488,7 @@ export function ApproverQueuePage(): JSX.Element {
                           : "border-slate-200 bg-white"
                       }`}
                     >
-                      <View class="flex-row items-center justify-between gap-2">
+                      <View class="flex-row flex-wrap items-center justify-between gap-2">
                         <Text class="text-xs font-bold text-[#0f2d52]">
                           {item().visit_code}
                         </Text>
@@ -517,17 +521,19 @@ export function ApproverQueuePage(): JSX.Element {
           </Card>
 
           {/* Right Detail */}
-          <Card class="flex-1 min-w-[300px]">
+          <Card class="flex-1 w-full min-w-0 lg:min-w-[300px]">
             <If when={detailLoading()}>
               <Text class="text-xs text-slate-500">{id.common.loading}</Text>
             </If>
             <If
-              when={Boolean(selectedDetail())}
+              when={!loading() && !loadError() && !detailLoading() && Boolean(selectedDetail())}
               else={
-                <EmptyState
-                  title="Belum Ada Kunjungan Dipilih"
-                  description={id.approver.detailPlaceholder}
-                />
+                <If when={!detailLoading() && !loading() && !loadError()}>
+                  <EmptyState
+                    title="Belum Ada Kunjungan Dipilih"
+                    description={id.approver.detailPlaceholder}
+                  />
+                </If>
               }
             >
               <View class="gap-4">
@@ -765,7 +771,7 @@ export function ApproverQueuePage(): JSX.Element {
                   <Each of={selectedDetail()?.events ?? []}>
                     {(ev) => (
                       <View class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 gap-0.5">
-                        <View class="flex-row items-center justify-between gap-2">
+                        <View class="flex-row flex-wrap items-center justify-between gap-2">
                           <Text class="text-xs font-semibold text-slate-900">
                             {id.eventLabels[ev().event_type] ?? ev().event_type}
                           </Text>

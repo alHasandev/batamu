@@ -222,7 +222,8 @@ test("portal publik: direktori OPD, pengajuan rombongan dengan surat & UU PDP, d
   });
 
   await app.waitFor("text:Dinas Komunikasi dan Informatika");
-  expect(app.texts()).toContain("Portal Induk");
+  expect(app.texts()).toContain("Cari instansi atau OPD");
+  expect(app.texts()).toContain("2 instansi ditemukan");
   expect(app.texts()).toContain("Badan Perencanaan Pembangunan Daerah");
 
   // Search OPD
@@ -444,6 +445,12 @@ test("resepsionis: login, pemindai QR HID, modal check-in dengan Kartu Tamu, che
   await app.press("id:login-submit-btn");
 
   await app.waitFor("id:recep-scanner-input");
+
+  await app.press("id:header-profile-btn");
+  await app.waitFor("id:header-logout-btn");
+  await app.press("id:header-change-pwd-btn");
+  await app.waitFor("text:Kata Sandi Saat Ini");
+  await app.press("Batal");
 
   // Simulate USB HID scan & submit
   await app.type("id:recep-scanner-input", "PORTAL-TAMU:VST-20261214-000101");
@@ -1159,6 +1166,22 @@ test("layout responsif mobile dan alur CRUD master data + pelimpahan + buat admi
     },
   });
 
+  await crudApp.waitFor("id:nav-staff-toggle");
+  for (const width of [360, 390, 768, 1024, 1440]) {
+    await crudApp.setViewport(width, 900);
+    const portal = crudApp.layout("id:nav-public")!;
+    const menu = crudApp.layout("id:nav-staff-toggle")!;
+    const avatar = crudApp.layout("id:header-profile-btn")!;
+    expect(menu.clipped).toBe(false);
+    if (width >= 768) {
+      expect(Math.abs(menu.y - portal.y) <= 1).toBe(true);
+      expect(Math.abs(menu.x + menu.width - avatar.x - avatar.width) <= 1).toBe(true);
+    } else {
+      expect(menu.y >= portal.y + portal.height).toBe(true);
+    }
+  }
+  await crudApp.setViewport(1280, 900);
+  await crudApp.press("id:nav-staff-toggle");
   await crudApp.waitFor("id:nav-admin");
   await crudApp.press("id:nav-admin");
   await crudApp.waitFor("id:admin-tab-depts");
@@ -1273,6 +1296,8 @@ test("survei IKM PermenPANRB 14/2017: tamu mengisi 9 unsur pasca check-out dan m
 
   await app.press("id:nav-track");
   await app.waitFor("id:track-code-input");
+  await app.press("id:track-lookup-btn");
+  await app.waitFor("text:Masukkan kode kunjungan dan token pelacakan.");
   await app.type("id:track-code-input", "VST-20261210-IKM999");
   await app.type("id:track-token-input", "tok-ikm-999");
   await app.press("id:track-lookup-btn");
@@ -1382,6 +1407,8 @@ test("manajemen ruang rapat dan protokol tamu VIP: CRUD admin OPD dan penetapan 
     },
   });
 
+  await adminApp.waitFor("id:nav-staff-toggle");
+  await adminApp.press("id:nav-staff-toggle");
   await adminApp.waitFor("id:nav-admin");
   await adminApp.press("id:nav-admin");
   await adminApp.waitFor("id:admin-tab-rooms");

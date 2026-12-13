@@ -1,4 +1,4 @@
-import { cleanup, mount, Text, untracked, View } from "nsh";
+import { cleanup, mount, signal, Text, untracked, View } from "nsh";
 import { Head } from "nsh/web";
 
 import { AlertBanner, AppButton, AppShellFallback } from "./src/components/AppHelpers";
@@ -58,6 +58,7 @@ export function App() {
     });
   });
 
+  const kioskLocked = signal(false);
   const route = () => currentRoute();
   const routeName = () => route().name;
   const agencySlug = () => {
@@ -86,7 +87,7 @@ export function App() {
         description={id.app.subtitle}
         lang="id"
       />
-      <AppShell hideHeaderNav={routeName() === "kiosk"}>
+      <AppShell hideHeaderNav={routeName() === "kiosk" && !kioskLocked()}>
         <If when={routeName() === "home"}>
           <PublicDirectoryPage />
         </If>
@@ -105,7 +106,7 @@ export function App() {
         </If>
 
         <If when={routeName() === "kiosk"}>
-          <KioskPage />
+          <KioskPage onLockedChange={(locked) => kioskLocked.set(locked)} />
         </If>
 
         <If when={routeName() === "login"}>

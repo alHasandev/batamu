@@ -112,11 +112,13 @@ export function AgencyAdminPage(): JSX.Element {
   const reportKind = signal<string | null>(null);
   const reportSummary = signal<AgencyReportSummary | null>(null);
   const ikmReport = signal<AgencyIkmReport | null>(null);
+  const reportError = signal<string | null>(null);
   const reportLoading = signal(false);
 
   // Visits & PII Unmask
   const visitsList = signal<AgencyVisitView[]>([]);
   const visitSearch = signal("");
+  const visitsError = signal<string | null>(null);
   const visitsLoading = signal(false);
   const unmaskModalOpen = signal(false);
   const unmaskTarget = signal<AgencyVisitView | null>(null);
@@ -189,6 +191,7 @@ export function AgencyAdminPage(): JSX.Element {
 
   async function loadReports(): Promise<void> {
     reportLoading.set(true);
+    reportError.set(null);
     try {
       const [summary, ikm] = await Promise.all([
         getAgencyReportSummary({
@@ -207,7 +210,7 @@ export function AgencyAdminPage(): JSX.Element {
       reportSummary.set(summary);
       ikmReport.set(ikm);
     } catch (err) {
-      error.set(
+      reportError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat ringkasan statistik OPD.",
       );
     } finally {
@@ -270,6 +273,7 @@ export function AgencyAdminPage(): JSX.Element {
   // ---- Visits & Unmask PII ----
   async function loadVisitsTab(): Promise<void> {
     visitsLoading.set(true);
+    visitsError.set(null);
     try {
       const list = await listAgencyVisits({
         search: visitSearch().trim() || undefined,
@@ -277,7 +281,7 @@ export function AgencyAdminPage(): JSX.Element {
       });
       visitsList.set(list);
     } catch (err) {
-      error.set(
+      visitsError.set(
         err instanceof ApiError ? err.firstError() : "Gagal memuat daftar kunjungan.",
       );
     } finally {
@@ -752,18 +756,20 @@ export function AgencyAdminPage(): JSX.Element {
       >
         <Card>
           <SectionHeader
-            title={id.admin.title}
+            title={isAgencyAdmin() ? id.admin.title : "Laporan kunjungan OPD"}
             subtitle={
               user()?.agency
                 ? `${user()?.agency?.short_name} — ${user()?.agency?.name}`
                 : undefined
             }
           />
-          <SegmentTabs
-            tabs={tabsList()}
-            activeKey={activeTab()}
-            onSelect={(k) => activeTab.set(k as AdminTab)}
-          />
+          <If when={isAgencyAdmin()}>
+            <SegmentTabs
+              tabs={tabsList()}
+              activeKey={activeTab()}
+              onSelect={(k) => activeTab.set(k as AdminTab)}
+            />
+          </If>
         </Card>
 
         <If when={Boolean(error())}>
@@ -780,45 +786,41 @@ export function AgencyAdminPage(): JSX.Element {
         {/* TAB 1: STATISTIK & EKSPOR */}
         <If when={activeTab() === "stats"}>
           <Card>
-            <SectionHeader
-              title="Filter Periode & Ekspor Laporan Resmi"
-              right={
-                <View class="flex-row flex-wrap gap-2">
-                  <AppButton
-                    testID="admin-export-csv"
-                    label={id.admin.exportCsv}
-                    variant="secondary"
-                    size="sm"
-                    onPress={() =>
-                      void openExternalUrl(
-                        agencyReportExportUrl("csv", currentExportFilters()),
-                      )
-                    }
-                  />
-                  <AppButton
-                    testID="admin-export-xlsx"
-                    label={id.admin.exportXlsx}
-                    variant="secondary"
-                    size="sm"
-                    onPress={() =>
-                      void openExternalUrl(
-                        agencyReportExportUrl("xlsx", currentExportFilters()),
-                      )
-                    }
-                  />
-                  <AppButton
-                    testID="admin-export-pdf"
-                    label={id.admin.exportPdf}
-                    size="sm"
-                    onPress={() =>
-                      void openExternalUrl(
-                        agencyReportExportUrl("pdf", currentExportFilters()),
-                      )
-                    }
-                  />
-                </View>
-              }
-            />
+            <SectionHeader title="Periode dan ekspor laporan" />
+            <View class="flex-row flex-wrap gap-2">
+              <AppButton
+                testID="admin-export-csv"
+                label={id.admin.exportCsv}
+                variant="secondary"
+                size="sm"
+                onPress={() =>
+                  void openExternalUrl(
+                    agencyReportExportUrl("csv", currentExportFilters()),
+                  )
+                }
+              />
+              <AppButton
+                testID="admin-export-xlsx"
+                label={id.admin.exportXlsx}
+                variant="secondary"
+                size="sm"
+                onPress={() =>
+                  void openExternalUrl(
+                    agencyReportExportUrl("xlsx", currentExportFilters()),
+                  )
+                }
+              />
+              <AppButton
+                testID="admin-export-pdf"
+                label={id.admin.exportPdf}
+                size="sm"
+                onPress={() =>
+                  void openExternalUrl(
+                    agencyReportExportUrl("pdf", currentExportFilters()),
+                  )
+                }
+              />
+            </View>
 
             <View class="flex-row flex-wrap items-end gap-3">
               <AppInput
@@ -873,13 +875,16 @@ export function AgencyAdminPage(): JSX.Element {
             </View>
           </Card>
 
+          <If when={Boolean(reportError())}>
+            <AlertBanner tone="danger" message={reportError() ?? ""} />
+          </If>
           <If when={reportLoading()}>
             <Card>
               <Text class="text-sm text-slate-500">{id.common.loading}</Text>
             </Card>
           </If>
 
-          <If when={Boolean(reportSummary())}>
+          <If when={!reportLoading() && !reportError() && Boolean(reportSummary())}>
             <View class="flex-row flex-wrap gap-3">
               <StatCard
                 label="Total Kunjungan"
@@ -940,7 +945,7 @@ export function AgencyAdminPage(): JSX.Element {
                     <Text class="text-xs font-bold text-slate-700">Nilai Rata-Rata 9 Unsur Pelayanan</Text>
                     <Each of={ikmReport()?.elements ?? []}>
                       {(el) => (
-                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
+                        <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
                           <Text class="text-xs text-slate-800 flex-1">
                             {el().code}. {el().label}
                           </Text>
@@ -958,7 +963,7 @@ export function AgencyAdminPage(): JSX.Element {
                     </Text>
                     <Each of={ikmReport()?.by_department ?? []}>
                       {(d) => (
-                        <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
+                        <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-1.5 gap-2">
                           <Text class="text-xs text-slate-800">
                             {d().department_code} — {d().department_name} ({d().respondent_count})
                           </Text>
@@ -974,7 +979,7 @@ export function AgencyAdminPage(): JSX.Element {
                       <Each of={ikmReport()?.recent_feedbacks ?? []}>
                         {(fb) => (
                           <View class="rounded-lg border border-slate-200 bg-slate-50 p-2.5 gap-0.5">
-                            <View class="flex-row items-center justify-between gap-2">
+                            <View class="flex-row flex-wrap items-center justify-between gap-2">
                               <Text class="text-[11px] font-bold text-slate-800">{fb().department_name}</Text>
                               <Badge label={`Mutu ${fb().service_grade}`} tone="neutral" />
                             </View>
@@ -996,7 +1001,7 @@ export function AgencyAdminPage(): JSX.Element {
                 </If>
                 <Each of={reportSummary()?.by_department ?? []}>
                   {(row) => (
-                    <View class="flex-row items-center justify-between border-b border-slate-100 pb-2">
+                    <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-2">
                       <View class="flex-1">
                         <Text class="text-xs font-bold text-slate-900">
                           {row().department_code} — {row().department_name}
@@ -1016,7 +1021,7 @@ export function AgencyAdminPage(): JSX.Element {
                 <Text class="text-xs font-bold text-slate-700">Berdasarkan Keperluan</Text>
                 <Each of={reportSummary()?.by_purpose_category ?? []}>
                   {(p) => (
-                    <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5">
+                    <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-1.5">
                       <Text class="text-xs text-slate-800">{p().purpose_category}</Text>
                       <Text class="text-xs font-bold text-[#0f2d52]">{p().total_visits}</Text>
                     </View>
@@ -1027,7 +1032,7 @@ export function AgencyAdminPage(): JSX.Element {
                 </Text>
                 <Each of={reportSummary()?.by_location ?? []}>
                   {(loc) => (
-                    <View class="flex-row items-center justify-between border-b border-slate-100 pb-1.5">
+                    <View class="flex-row flex-wrap items-center justify-between border-b border-slate-100 pb-1.5">
                       <Text class="text-xs text-slate-800">{loc().location_name}</Text>
                       <Text class="text-xs font-bold text-[#0f2d52]">{loc().total_visits}</Text>
                     </View>
@@ -1057,15 +1062,18 @@ export function AgencyAdminPage(): JSX.Element {
               <AppButton label={id.common.search} onPress={() => void loadVisitsTab()} />
             </View>
 
+            <If when={Boolean(visitsError())}>
+              <AlertBanner tone="danger" message={visitsError() ?? ""} />
+            </If>
             <If when={visitsLoading()}>
               <Text class="text-xs text-slate-500">{id.common.loading}</Text>
             </If>
-            <If when={!visitsLoading() && visitsList().length === 0}>
+            <If when={!visitsLoading() && !visitsError() && visitsList().length === 0}>
               <EmptyState title={id.common.noData} />
             </If>
 
             <View class="gap-3">
-              <Each of={visitsList()}>
+              <Each of={!visitsLoading() && !visitsError() ? visitsList() : []}>
                 {(v) => (
                   <View class="rounded-xl border border-slate-300 bg-slate-50/70 p-4 flex-row flex-wrap items-center justify-between gap-3">
                     <View class="gap-1 flex-1 min-w-[240px]">
@@ -1128,9 +1136,9 @@ export function AgencyAdminPage(): JSX.Element {
               <Each of={departments()}>
                 {(d) => (
                   <View class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex-row flex-wrap items-center justify-between gap-3">
-                    <View class="gap-0.5 flex-1">
+                    <View class="gap-0.5 flex-1 min-w-[220px]">
                       <View class="flex-row items-center gap-2">
-                        <Text class="text-sm font-bold text-slate-900">
+                        <Text class="flex-1 text-sm font-bold text-slate-900">
                           {d().code} — {d().name}
                         </Text>
                         <Badge
@@ -1139,7 +1147,7 @@ export function AgencyAdminPage(): JSX.Element {
                         />
                       </View>
                     </View>
-                    <View class="flex-row gap-2">
+                    <View class="flex-row flex-wrap gap-2">
                       <AppButton
                         label={id.common.edit}
                         variant="secondary"
@@ -1195,7 +1203,7 @@ export function AgencyAdminPage(): JSX.Element {
                       </View>
                       <Text class="text-xs text-slate-600">{l().address ?? "-"}</Text>
                     </View>
-                    <View class="flex-row gap-2">
+                    <View class="flex-row flex-wrap gap-2">
                       <AppButton
                         label={id.common.edit}
                         variant="secondary"
@@ -1240,7 +1248,7 @@ export function AgencyAdminPage(): JSX.Element {
                   <View class="rounded-xl border border-slate-200 bg-slate-50 p-3.5 flex-row flex-wrap items-center justify-between gap-3">
                     <View class="gap-1 flex-1 min-w-[230px]">
                       <View class="flex-row flex-wrap items-center gap-2">
-                        <Text class="text-sm font-bold text-slate-900">
+                        <Text class="flex-1 text-sm font-bold text-slate-900">
                           {r().code} — {r().name}
                         </Text>
                         <Badge
@@ -1261,7 +1269,7 @@ export function AgencyAdminPage(): JSX.Element {
                         </Text>
                       </If>
                     </View>
-                    <View class="flex-row gap-2">
+                    <View class="flex-row flex-wrap gap-2">
                       <AppButton
                         label={id.common.edit}
                         variant="secondary"
@@ -1364,7 +1372,7 @@ export function AgencyAdminPage(): JSX.Element {
                         {u().job_title ? ` · ${u().job_title}` : ""}
                       </Text>
                     </View>
-                    <View class="flex-row gap-2">
+                    <View class="flex-row flex-wrap gap-2">
                       <AppButton
                         label={id.common.edit}
                         variant="secondary"
@@ -1520,12 +1528,12 @@ export function AgencyAdminPage(): JSX.Element {
             <View class="gap-3 pt-1">
               <AppSwitch
                 checked={setRequireLetter()}
-                label="Wajibkan unggah surat resmi untuk Kunjungan Rombongan"
+                label="Wajibkan surat untuk rombongan"
                 onChange={(v) => setRequireLetter.set(v)}
               />
               <AppSwitch
                 checked={setUseBadge()}
-                label={`Aktifkan pencatatan nomor ${id.glossary.visitorBadge} saat check-in`}
+                label={`Catat nomor ${id.glossary.visitorBadge} saat check-in`}
                 onChange={(v) => setUseBadge.set(v)}
               />
             </View>

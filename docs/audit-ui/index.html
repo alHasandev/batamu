@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Batamu · Perbandingan UI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#102b4c;font:16px/1.5 system-ui,sans-serif}
+header{background:#0f2d52;color:white;padding:24px 5vw}h1{margin:0;font-size:clamp(22px,3vw,34px)}p{margin:.5em 0}
+main{padding:16px 4vw}form,section{display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+label,figcaption{font-weight:600}select{display:block;padding:10px;font:inherit;border-radius:8px;border:1px solid #64748b;background:white;color:inherit;max-width:100%}
+figure{flex:1;margin:0;text-align:center;min-width:min(100%,320px)}figcaption{margin:16px 0 8px}
+img{max-width:100%;height:auto;box-shadow:0 2px 14px #0f2d521c}main p{text-align:center}
+</style>
+<header><h1>Batamu · Sebelum dan sesudah</h1><p>13 Desember 2026 · Chrome · Data demo lokal</p></header>
+<main>
+<form>
+<label>Halaman atau peran<select id="page">
+<option value="home">Beranda</option><option value="login">Masuk pegawai</option>
+<option value="form">Pengajuan kunjungan</option><option value="track">Pelacakan tiket</option>
+<option value="kiosk">Kiosk terkunci</option><option value="induk">Administrator induk</option>
+<option value="admin">Administrator OPD</option><option value="host">Tuan rumah</option>
+<option value="lobby">Resepsionis</option><option value="chief">Pimpinan induk</option>
+<option value="exec">Pimpinan OPD</option>
+</select></label>
+<label>Lebar layar<select id="width"><option>360</option><option>390</option><option>768</option><option>1024</option><option>1440</option></select></label>
+</form>
+<p>Pilih gambar untuk melihat ukuran asli. Tinggi layar 850 piksel.</p>
+<section>
+<figure><figcaption>Sebelum</figcaption><a><img alt="Sebelum pembaruan"></a></figure>
+<figure><figcaption>Sesudah</figcaption><a><img alt="Sesudah pembaruan"></a></figure>
+</section>
+<p>Tampilan menu di ponsel · <a href="nav-profile.png">Profil</a> · <a href="nav-menu.png">Menu pegawai</a> · <a href="nav-login.png">Ringkasan peran</a></p>
+</main>
+<script>
+const page=document.querySelector('#page'),widthSelect=document.querySelector('#width');
+function render(){
+  document.querySelectorAll('figure a').forEach((link,index)=>{
+    const path=(index?'after':'before')+'-shots/'+page.value+widthSelect.value+'.png';
+    link.href=path;
+    link.firstElementChild.src=path;
+    link.firstElementChild.alt=link.parentElement.querySelector('figcaption').textContent+' · '+page.selectedOptions[0].text+' · '+widthSelect.value+' px';
+  });
+}
+document.querySelector('form').addEventListener('change',render);
+render();
+</script>
+</html>

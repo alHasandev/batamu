@@ -104,12 +104,12 @@ export const THEME_CLASSES = {
   pageBg: "bg-[#f4f6f9]",
   headerBg: "bg-[#0f2d52]",
   headerBorder: "border-[#1e3a5f]",
-  card: "bg-white border border-slate-300 rounded-xl shadow-xs",
+  card: "bg-white border border-slate-200 rounded-xl shadow-xs",
   subCard: "bg-slate-50 border border-slate-200 rounded-lg",
   inputBox:
-    "bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:border-[#0f2d52]",
+    "bg-white border border-slate-300 rounded-lg min-h-[44px] px-3 py-2.5 text-sm text-slate-900 focus:border-[#0f2d52]",
   inputErrorBox:
-    "bg-red-50/40 border border-red-400 rounded-lg px-3 py-2.5 text-sm text-slate-900",
+    "bg-red-50/40 border border-red-400 rounded-lg min-h-[44px] px-3 py-2.5 text-sm text-slate-900",
   label: "text-xs font-semibold text-slate-700",
   sectionTitle: "text-lg font-bold text-slate-900",
   sectionSubtitle: "text-sm text-slate-600",
