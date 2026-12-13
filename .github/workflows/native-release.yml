@@ -15,7 +15,7 @@ jobs:
   check-and-test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install NSH
         run: |
           curl -fsSL https://nsh.dev/install.sh -o "$RUNNER_TEMP/nsh.sh"
@@ -29,7 +29,7 @@ jobs:
       - name: Package web
         working-directory: frontend
         run: nsh package --target web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: portal-tamu-digital-web
           path: frontend/.nsh/out/
@@ -51,8 +51,8 @@ jobs:
             os: ubuntu-24.04
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - name: Install NSH
@@ -73,13 +73,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-1 dpkg-dev
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         if: matrix.target == 'android'
         with:
           distribution: temurin
           java-version: "17"
-      - uses: android-actions/setup-android@v3
-        if: matrix.target == 'android'
       - name: Package desktop
         if: matrix.target != 'android'
         env:
@@ -102,7 +100,7 @@ jobs:
         if: matrix.target == 'macos'
         working-directory: frontend/.nsh/out/macos
         run: ditto -c -k --keepParent Batamu.app Batamu.zip
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: portal-tamu-digital-${{ matrix.target }}
           path: |
